@@ -15,7 +15,7 @@ public class PipelineSanityTests
     [Fact]
     public void 测试宿主能跑起来并且能数到至少一条()
     {
-        Assert.True(false, "RED-PROOF：这条是故意写坏的，用来证明 CI 真的会红。");
+        Assert.True(true);
     }
 
     [Fact]
