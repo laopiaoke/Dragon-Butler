@@ -92,6 +92,7 @@ git push origin main
 
 - `scripts/verify.ps1` 一条命令验五件事：主工程 0 警告 0 错误 / 探针与替身编译 / 功能断言（`-Quick` 只跑 CI 点名的 22 组）/ 文件大小闸门 / 收起态零滚动。**退出码是 0 才允许合进 main。**
 - 闸门由 `.githooks/pre-commit`（拦 `main` 上的提交）和 `.githooks/pre-push`（推 `main` 前跑 `verify.ps1 -Quick`）兜着。**换了新 clone 要跑一次 `git config core.hooksPath .githooks`**，这一步不随仓库走。
+- `pre-commit` 放行 `git merge` 产生的合并提交（判据是 `.git/MERGE_HEAD` 存在）——那一步本来就在兑现「验过才合」。除此之外 `main` 上任何提交都会被拒。
 - 确实只是文档改动时：`DRAGON_SKIP_VERIFY=1 git push`，事后补跑一次。别用它推代码。
 - `.githooks/**` 在 `.gitattributes` 里固定成 `eol=lf`。CRLF 落地的钩子只会在别人 clone 之后才炸（`$'\r': not found`），本机完全看不出来。
 

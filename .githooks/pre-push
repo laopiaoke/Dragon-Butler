@@ -30,10 +30,12 @@ while read local_ref local_sha remote_ref remote_sha; do
 
   echo "" >&2
   echo "== 推 main 前跑闸门（scripts/verify.ps1 -Quick）==" >&2
+  # 切到仓库根：钩子运行时 cwd 不保证在这里。
+  root=$(git rev-parse --show-toplevel)
   if command -v pwsh >/dev/null 2>&1; then
-    pwsh -NoProfile -File scripts/verify.ps1 -Quick
+    ( cd "$root" && pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/verify.ps1 -Quick )
   elif command -v powershell >/dev/null 2>&1; then
-    powershell -NoProfile -ExecutionPolicy Bypass -File scripts/verify.ps1 -Quick
+    ( cd "$root" && powershell -NoProfile -ExecutionPolicy Bypass -File scripts/verify.ps1 -Quick )
   else
     echo "✗ 找不到 pwsh 或 powershell，闸门跑不了。" >&2
     echo "  在装了 PowerShell 的机器上验过再推，或者临时 DRAGON_SKIP_VERIFY=1 自己担。" >&2

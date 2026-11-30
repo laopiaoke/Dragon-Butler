@@ -6,10 +6,22 @@
 # 启用（每个 clone 各做一次，这一步不随仓库走）：
 #   git config core.hooksPath .githooks
 #
+# 两种放行：
+#   1. 在分支上提交 —— 随便提，那是存档。
+#   2. 在 main 上做合并提交 —— 这正是「验过之后合进来」的那一步。
+#      判据是 .git/MERGE_HEAD 存在（git merge 期间才有这个文件）。
+#
 # 一般不用 --no-verify 绕。真绕了，等于这一版没验过就进了历史。
 
 branch=$(git rev-parse --abbrev-ref HEAD)
+
 if [ "$branch" = "main" ]; then
+  git_dir=$(git rev-parse --git-dir)
+  if [ -f "$git_dir/MERGE_HEAD" ]; then
+    # 合并提交：分支那边已经跑过 scripts/verify.ps1，这里不再拦。
+    exit 0
+  fi
+
   echo "" >&2
   echo "✗ 拒绝直接在 main 上提交。" >&2
   echo "" >&2
