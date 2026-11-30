@@ -1,6 +1,8 @@
 using System.Windows;
 using System.Windows.Controls;
+using DragonButler.App.M1;
 using DragonButler.Core;
+using DragonButler.Core.M1;
 
 namespace DragonButler.App;
 
@@ -93,6 +95,25 @@ public partial class MainWindow : Window
         Left = Math.Max(work.Left + Margin, work.Left + Margin);
         Top = Math.Max(work.Top + Margin, work.Top + (work.Height - Height) / 2);
     }
+
+    private void CardDragon_Click(object sender, RoutedEventArgs e)
+    {
+        _demo ??= new DemoRun(new NoChannelPushSink(), TimeSpan.FromMinutes(30), DateTimeOffset.Now);
+        _demo.Start();
+
+        UIElement body = DragonRunPanel.Build(_demo, out _dragonRefresh);
+        _manager!.Open(
+            "dragon",
+            "一条龙",
+            body,
+            "M1：判定链、留痕与喊人。按下面的按钮重放三种真实故障形态。");
+    }
+
+    /// <summary>一条龙演示的运行对象。整窗生命周期内只建一次，切卡回来还留着上一趟的记录。</summary>
+    private DemoRun? _demo;
+
+    /// <summary>当前那条一条龙面板的刷新回调。窗口重建时会换成新的。</summary>
+    private Action? _dragonRefresh;
 
     private void CardDemo_Click(object sender, RoutedEventArgs e)
         => _manager!.Open(

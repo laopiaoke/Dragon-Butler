@@ -84,6 +84,26 @@
                           Padding="12,12,12,12">
                 <StackPanel x:Name="CardHost">
 
+                    <!-- 一条龙卡（v2 / M1）。放在第一张：它是这个软件存在的理由，
+                         其余都是围绕它转的。 -->
+                    <Button x:Name="CardDragon"
+                        Style="{StaticResource LauncherCard}"
+                        AutomationProperties.AutomationId="Launcher_Card_Dragon"
+                        AutomationProperties.Name="一条龙"
+                        Click="CardDragon_Click">
+                    <StackPanel>
+                        <TextBlock Text="一条龙"
+                                   FontSize="14"
+                                   FontWeight="SemiBold"
+                                   Foreground="#FFE8EDF4" />
+                        <TextBlock Text="跑一趟，跑完告诉我结果"
+                                   FontSize="11"
+                                   Margin="0,3,0,0"
+                                   TextWrapping="Wrap"
+                                   Foreground="#FF8A8F99" />
+                    </StackPanel>
+                </Button>
+
                     <!-- 演示卡 -->
                     <Button x:Name="CardDemo"
                         Style="{StaticResource LauncherCard}"
