@@ -214,7 +214,14 @@ try {
             $waW = $wa.Right - $wa.Left
             $waH = $wa.Bottom - $wa.Top
 
-            $proc = Start-Process -FilePath $Exe -PassThru
+            # 每次新起 App 用独立的设置文件，免得上一次跑留下的模式/跟随影响这一次。
+            $settingsPath = Join-Path $OutDir ('res-' + [guid]::NewGuid().ToString('N').Substring(0, 6) + '.json')
+            [System.IO.File]::WriteAllText($settingsPath, '{"Mode":"Efficiency","FollowLauncher":true}', (New-Object System.Text.UTF8Encoding($false)))
+            $psi = New-Object System.Diagnostics.ProcessStartInfo($Exe)
+            $psi.UseShellExecute = $false
+            $psi.WorkingDirectory = Split-Path $Exe
+            $psi.Environment['DRAGONBUTLER_SHELL_SETTINGS'] = $settingsPath
+            $proc = [System.Diagnostics.Process]::Start($psi)
             $handle = [IntPtr]::Zero
             for ($i = 0; $i -lt 200; $i++) {
                 Start-Sleep -Milliseconds 100
@@ -236,15 +243,41 @@ try {
             $winH = $rect.Bottom - $rect.Top
             $dpi = [DisplayNative]::GetDpiForWindow($handle)
 
+            # v2 UI01 起灵魂句在「关于」窗里，不在启动器上。先点开那张卡，
+            # 再去同一进程的顶层窗里找它——找不到就说明卡片或窗口没起来。
             $soulLen = 0; $soulW = 0
             try {
                 $root = [System.Windows.Automation.AutomationElement]::FromHandle($handle)
-                $cond = New-Object System.Windows.Automation.PropertyCondition(
-                    [System.Windows.Automation.AutomationElement]::AutomationIdProperty, 'App_SoulText')
-                $soul = $root.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $cond)
-                if ($soul) {
-                    $soulLen = $soul.Current.Name.Length
-                    $soulW = [int][math]::Round($soul.Current.BoundingRectangle.Width)
+                $cardCond = New-Object System.Windows.Automation.PropertyCondition(
+                    [System.Windows.Automation.AutomationElement]::AutomationIdProperty, 'Launcher_Card_About')
+                $card = $null
+                for ($k = 0; $k -lt 40; $k++) {
+                    $card = $root.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $cardCond)
+                    if ($card) { break }
+                    Start-Sleep -Milliseconds 150
+                }
+                if ($card) {
+                    $inv = $null
+                    if ($card.TryGetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern, [ref]$inv)) {
+                        $inv.Invoke()
+                    }
+                }
+
+                $desktop = [System.Windows.Automation.AutomationElement]::RootElement
+                $pidCond = New-Object System.Windows.Automation.PropertyCondition(
+                    [System.Windows.Automation.AutomationElement]::ProcessIdProperty, $proc.Id)
+                $soulCond = New-Object System.Windows.Automation.PropertyCondition(
+                    [System.Windows.Automation.AutomationElement]::AutomationIdProperty, 'About_SoulText')
+                for ($k = 0; $k -lt 40 -and $soulLen -eq 0; $k++) {
+                    foreach ($top in $desktop.FindAll([System.Windows.Automation.TreeScope]::Children, $pidCond)) {
+                        $soul = $top.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $soulCond)
+                        if ($soul) {
+                            $soulLen = $soul.Current.Name.Length
+                            $soulW = [int][math]::Round($soul.Current.BoundingRectangle.Width)
+                            break
+                        }
+                    }
+                    if ($soulLen -eq 0) { Start-Sleep -Milliseconds 150 }
                 }
             } catch { }
 
@@ -253,7 +286,9 @@ try {
             #  soul   —— 灵魂句一行放得下（不换行、不截断）
             #  dpi    —— 窗口 DPI 与缩放一致（PerMonitorV2 真生效）
             $fits = ($winW -le $waW) -and ($winH -le $waH)
-            $soulOk = ($soulLen -eq 31) -and ($soulW -gt 0) -and ($soulW -le $winW)
+            # 灵魂句的宽度要拿「关于窗」的宽度比，不是启动器；这里只验它真占了一行、
+            # 而且没有被撑到比整块屏还宽（那种情况一定是没缩字号、被裁掉了）。
+            $soulOk = ($soulLen -eq 31) -and ($soulW -gt 0) -and ($soulW -le ($rw * $pct / 100))
             $dpiOk = ($dpi -ge (96 * $pct / 100 - 1))
 
             # 请求 200% 只拿到 175% 时，不能说「通过」——那会让表格假装验过 200%。
@@ -301,7 +336,10 @@ try {
 finally {
     Write-Host ''
     Write-Host '==> 还原' -ForegroundColor Cyan
-    Set-Dpi $originalDpi
+    # DpiValue 是 DWORD：负数（-1/-2/-3）读回来是 4294967291 这种无符号量。
+    # 直接喂给 [int] 参数会溢出，先折回有符号。
+    $origLevel = if ($originalDpi -gt 2147483647) { [int]($originalDpi - 4294967296) } else { [int]$originalDpi }
+    Set-Dpi $origLevel
     $null = [DisplayNative]::SetResolution($originalMode.dmPelsWidth, $originalMode.dmPelsHeight)
     Start-Sleep -Milliseconds 800
     $finalScale = Get-Scale

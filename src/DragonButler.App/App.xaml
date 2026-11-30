@@ -3,6 +3,134 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              StartupUri="MainWindow.xaml">
     <Application.Resources>
-        <!-- v2 / M0：主题与样式属于 M10 与 UI01，这里不放任何资源。 -->
+        <!-- v2 / UI01：Launcher 用到的样式。配色照 docs/plans/ui-reference-qq.md：
+             窗底 #171717、卡片面 #222222、分隔线 #2F2F2F / #3B3B3B、正文 #E8EDF4、次要 #8A8F99。
+             圆角一律 2——QQ 主面板接近直角，这里不放大。
+             主题化留给 M10，所以颜色是写死的十六进制，不走资源字典。 -->
+
+        <!-- v2 / UI01：卡片做成 Button 而不是 Border，理由是可达性不是美观。
+             用 Border 只能挂 MouseLeftButtonUp，UIA 树里根本不会出现这个元素，
+             FlaUI 点不到、键盘 Tab 也聚焦不了——那等于「只有鼠标用户能用」。 -->
+        <Style x:Key="LauncherCard" TargetType="Button">
+            <Setter Property="Background" Value="#FF222222" />
+            <Setter Property="BorderBrush" Value="#FF2F2F2F" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Padding" Value="12,10,12,10" />
+            <Setter Property="Margin" Value="0,0,0,8" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="CardFace"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="2"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Stretch" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="CardFace" Property="Background" Value="#FF2A2A2A" />
+                                <Setter TargetName="CardFace" Property="BorderBrush" Value="#FF3F3F3F" />
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="CardFace" Property="BorderBrush" Value="#FF3A7DD8" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="CardFace" Property="Background" Value="#FF1E1E1E" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="ModeChip" TargetType="RadioButton">
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RadioButton">
+                        <Border x:Name="Chip"
+                                Background="#FF222222"
+                                BorderBrush="#FF2F2F2F"
+                                BorderThickness="1"
+                                CornerRadius="2"
+                                Padding="0,6,0,6"
+                                Cursor="Hand">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Chip" Property="Background" Value="#FF2A2A2A" />
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Chip" Property="Background" Value="#FF3A7DD8" />
+                                <Setter TargetName="Chip" Property="BorderBrush" Value="#FF4A8DE8" />
+                                <Setter Property="Foreground" Value="White" />
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="False">
+                                <Setter Property="Foreground" Value="#FF8A8F99" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+            <Setter Property="FontSize" Value="11.5" />
+            <Setter Property="Foreground" Value="#FF8A8F99" />
+        </Style>
+
+        <Style x:Key="GhostBarButton" TargetType="Button">
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bar"
+                                Background="#FF222222"
+                                BorderBrush="#FF2F2F2F"
+                                BorderThickness="1"
+                                CornerRadius="2"
+                                Padding="0,7,0,7"
+                                Cursor="Hand">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bar" Property="Background" Value="#FF332B2B" />
+                                <Setter TargetName="Bar" Property="BorderBrush" Value="#FF5A3A3A" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+            <Setter Property="FontSize" Value="11.5" />
+            <Setter Property="Foreground" Value="#FFB9BEC8" />
+        </Style>
+
+        <!-- 功能窗的标题栏按钮：最小化 / 关闭。 -->
+        <Style x:Key="CaptionButton" TargetType="Button">
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Chip" Background="Transparent" CornerRadius="2">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Chip" Property="Background" Value="#FF333333" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+            <Setter Property="Width" Value="28" />
+            <Setter Property="Height" Value="24" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="Foreground" Value="#FFB9BEC8" />
+        </Style>
+
+        <Style x:Key="FeatureWindowText" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="#FFE8EDF4" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+        </Style>
     </Application.Resources>
 </Application>
