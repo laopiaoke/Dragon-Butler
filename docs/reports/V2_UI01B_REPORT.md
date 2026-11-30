@@ -1,8 +1,15 @@
-# v2 / UI01b 交付报告
+4. **先红证明已补**。做法与两段链接：
 
-## 〇 结论
+   | 阶段 | 提交 | CI run |
+   |---|---|---|
+   | 红 | `e566288` 故意把 `PipelineSanityTests.测试宿主能跑起来并且能数到至少一条()` 的 `Assert.True(true)` 改成 `Assert.True(false, "RED-PROOF…")` | [46422927770](https://github.com/laopiaoke/Dragon-Butler/actions/runs/46422927770) `failure` |
+   | 绿 | `2b90238` 改回 `Assert.True(true)` | [46423195824](https://github.com/laopiaoke/Dragon-Butler/actions/runs/46423195824) 「构建与验收」`success` |
 
-效率模式从「每张卡一扇窗横向并排」改成 QQ 那种单栏跳转：点任意卡都在**同一扇**停泊窗里换内容，窗口数恒为启动器 + 1，跳转只换标题/正文/状态，位置尺寸和窗口句柄都不动。关于页改成「功能说明 + 当前状态 + 版本号」，不再有单行约束与逐级缩字号。v2 不再引用 v1 的定稿文案，`SoulText.cs` 与对应的逐字测试已删除；「灵魂句」这个词从全库清掉。
+   红那一段的失败原因两处：xUnit 分析器 `xUnit2020: Do not use Assert.True(false, message) to fail a test`，以及测试本身失败带 `Process completed with exit code 1`。
+
+   绿那一段要注意口径：整个 run 的 `conclusion` 是 `failure`，但**失败发生在「打包与发布」job**，原因是 `The artifact name is not valid: release-test/v2-ui01b-red-proof. Contains the following character: Forward slash /` —— 分支名带 `/`，而上游 job「构建与验收」是 `success`。这条与产品代码无关，属 CI 对分支名的一个限制，已记在第六节。
+
+   最初还试过改 `ShellTests` 的窗口数断言（`2` → `3`），推上去红不了：CI 明确不跑 FlaUI（托管 runner 没有桌面会话），改了也只是本机红。这条试错本身也值得留档——**能证明 CI 链路的断言必须长在 CI 真跑的那条路上**。都不动。关于页改成「功能说明 + 当前状态 + 版本号」，不再有单行约束与逐级缩字号。v2 不再引用 v1 的定稿文案，`SoulText.cs` 与对应的逐字测试已删除；「灵魂句」这个词从全库清掉。
 
 全量闸门 `scripts/verify.ps1` 退出码 0：主工程 0 警告 0 错误、27 组功能断言全过、Core 2/2、FlaUI 13/13、文件大小 OK、收起态零滚动通过。
 
@@ -101,6 +108,8 @@
 | [`v2-3-eff-about.png`](../proto/v2-3-eff-about.png) | 再跳到「关于」：仍是那一扇，读到功能说明与版本号 |
 | [`v2-5-classic.png`](../proto/v2-5-classic.png) | 经典模式：每卡一窗，窗口数变成 4 |
 | [`v2-6-eff-collapsed.png`](../proto/v2-6-eff-collapsed.png) | 切回效率模式：收敛回一扇 |
+| [`v2-4-seam-zoom.png`](../proto/v2-4-seam-zoom.png) | 启动器与停泊窗的接缝放大 4 倍，圆角对齐 |
+
 ## 四 自我修复日志
 
 | # | 现象 | 定位 | 改动 | 复测 |
@@ -147,7 +156,7 @@
 
 3. **`RestoreFromDocked` 这条路径没有测试覆盖**。从效率切到经典时，`Mode` setter 会把停泊窗还原成独立窗（`RestoreFromDocked`），但本轮 UIA 断言只覆盖「切回效率要收敛」，没覆盖「切到经典时把那一扇还原」。实测行为正确（截图 `ui01b-5-classic.png` 里经典模式出现 4 扇窗），但没有断言守着。
 
-4. **「先红证明」可以补但要单独一轮**。本轮把实现和测试在同一次会话里改完，直接改错断言只能证明「本机测试会红」，证明不了 CI 链路。严格做法是先推一版故意红的测试分支、拿到 CI 红链接，再修正。这需要额外两次 CI 运行。
+4. **分支名带 `/` 会让「打包与发布」job 失败**。`actions/upload-artifact` 不接受 artifact 名里的 `/`，而 workflow 里 artifact 名是 `release-test/${{ github.ref_name }}`。分支 `test/v2-ui01b-red-proof` 于是红在这一步。修法是把分支名里的 `/` 换成 `-`（`${{ github.ref_name }}` 之后 `replace('/', '-')`），或者让「打包与发布」只在 tag 上跑。这一轮没改 CI，只记录。
 
 ---
 
