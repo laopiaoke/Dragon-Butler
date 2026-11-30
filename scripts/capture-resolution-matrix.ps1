@@ -10,7 +10,7 @@ Dragon Butler v2 · 分辨率 × DPI 矩阵
 做法：
     逐个切分辨率（ChangeDisplaySettings + CDS_TEST 先试，切不动就跳过），
     逐个切 DPI（PerMonitorSettings 的 DpiValue + SPI_SETLOGICALDPIOVERRIDE），
-    每格真起一次 App，量窗口物理尺寸、逻辑工作区、灵魂句包围盒，判「放不放得下」。
+    每格真起一次 App，量窗口物理尺寸、逻辑工作区、关于页说明文字的包围盒，判「放不放得下」。
 
 用法
     .\scripts\capture-resolution-matrix.ps1
@@ -243,7 +243,7 @@ try {
             $winH = $rect.Bottom - $rect.Top
             $dpi = [DisplayNative]::GetDpiForWindow($handle)
 
-            # v2 UI01 起灵魂句在「关于」窗里，不在启动器上。先点开那张卡，
+            # v2 UI01 起关于页在「关于」窗里，不在启动器上。先点开那张卡，
             # 再去同一进程的顶层窗里找它——找不到就说明卡片或窗口没起来。
             $soulLen = 0; $soulW = 0
             try {
@@ -267,7 +267,7 @@ try {
                 $pidCond = New-Object System.Windows.Automation.PropertyCondition(
                     [System.Windows.Automation.AutomationElement]::ProcessIdProperty, $proc.Id)
                 $soulCond = New-Object System.Windows.Automation.PropertyCondition(
-                    [System.Windows.Automation.AutomationElement]::AutomationIdProperty, 'About_SoulText')
+                    [System.Windows.Automation.AutomationElement]::AutomationIdProperty, 'About_StateText')
                 for ($k = 0; $k -lt 40 -and $soulLen -eq 0; $k++) {
                     foreach ($top in $desktop.FindAll([System.Windows.Automation.TreeScope]::Children, $pidCond)) {
                         $soul = $top.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $soulCond)
@@ -283,12 +283,12 @@ try {
 
             # 三个判据：
             #  fits   —— 窗口物理尺寸不超过工作区（否则用户看不到关闭按钮）
-            #  soul   —— 灵魂句一行放得下（不换行、不截断）
+            #  soul   —— 关于页说明文字量得到、且宽度不超过屏幕（没被裁在外头）
             #  dpi    —— 窗口 DPI 与缩放一致（PerMonitorV2 真生效）
             $fits = ($winW -le $waW) -and ($winH -le $waH)
-            # 灵魂句的宽度要拿「关于窗」的宽度比，不是启动器；这里只验它真占了一行、
-            # 而且没有被撑到比整块屏还宽（那种情况一定是没缩字号、被裁掉了）。
-            $soulOk = ($soulLen -eq 31) -and ($soulW -gt 0) -and ($soulW -le ($rw * $pct / 100))
+            # 说明文字的宽度要拿屏幕宽度比，不是启动器；这里只验它量得到、
+            # 而且没有被撑到比整块屏还宽（那种情况一定是没换行、被裁掉了）。
+            $soulOk = ($soulLen -gt 0) -and ($soulW -gt 0) -and ($soulW -le ($rw * $pct / 100))
             $dpiOk = ($dpi -ge (96 * $pct / 100 - 1))
 
             # 请求 200% 只拿到 175% 时，不能说「通过」——那会让表格假装验过 200%。
@@ -299,7 +299,7 @@ try {
             if ($verdict -eq '未通过') {
                 $why = @()
                 if (-not $fits) { $why += "窗口 $winW×$winH 超出工作区 $waW×$waH" }
-                if (-not $soulOk) { $why += "灵魂句 $soulLen 字 / ${soulW}px" }
+                if (-not $soulOk) { $why += "说明文字 $soulLen 字 / ${soulW}px" }
                 if (-not $dpiOk) { $why += "DPI=$dpi" }
                 $problems += "$res @ ${wantPct}%（实得 ${pct}%）：$($why -join '；')"
             }
@@ -311,7 +311,7 @@ try {
             }
 
             $mark = switch ($verdict) { '通过' { '✅' } '档位不可达' { '⚠️' } default { '❌' } }
-            Write-Host ("  {0,3}%→{1,3}%  窗口 {2}×{3}  工作区 {4}×{5}  灵魂句 {6} 字/{7}px  DPI {8}  {9}" -f `
+            Write-Host ("  {0,3}%→{1,3}%  窗口 {2}×{3}  工作区 {4}×{5}  说明文字 {6} 字/{7}px  DPI {8}  {9}" -f `
                 $wantPct, $pct, $winW, $winH, $waW, $waH, $soulLen, $soulW, $dpi, $mark) -ForegroundColor DarkGray
 
             $rows += [pscustomobject]@{
@@ -360,7 +360,7 @@ $rows | Format-Table -AutoSize | Out-String | Write-Host
 
 $md = Join-Path $OutDir 'resolution-matrix.md'
 $sb = New-Object System.Text.StringBuilder
-[void]$sb.AppendLine('| 分辨率 | 请求缩放 | 实得缩放 | 窗口（物理） | 工作区（物理） | 放得下 | 灵魂句字数 | 灵魂句宽 | 窗口 DPI | 判定 |')
+[void]$sb.AppendLine('| 分辨率 | 请求缩放 | 实得缩放 | 窗口（物理） | 工作区（物理） | 放得下 | 说明文字字数 | 说明文字宽 | 窗口 DPI | 判定 |')
 [void]$sb.AppendLine('|---|---|---|---|---|---|---|---|---|---|')
 foreach ($r in $rows) {
     $fit = if ($r.Fits) { '是' } else { '**否**' }

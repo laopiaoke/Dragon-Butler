@@ -163,20 +163,36 @@ try {
         $winH = $rect.Bottom - $rect.Top
         $winDpi = [DisplayNative]::GetDpiForWindow($handle)
 
-        # UIA 量灵魂句：宽度必须放得下，不能被截断
+        # UIA 量「关于」页的说明文字：它必须放得下、不被截断。
+        # v2 / UI01b 起关于页不再是一句标语，改成「功能说明 + 当前状态 + 版本号」，
+        # 所以这里量的是状态那一行（控件 id 叫 About_StateText），判据是「非空且放得下」，
+        # 不再按字数比对——文案会随版本改，控件在不在不会。
         $soulName = ''
         $soulW = 0
         $soulH = 0
         try {
             $root = [System.Windows.Automation.AutomationElement]::FromHandle($handle)
-            $cond = New-Object System.Windows.Automation.PropertyCondition(
-                [System.Windows.Automation.AutomationElement]::AutomationIdProperty, 'App_SoulText')
-            $soul = $root.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $cond)
-            if ($soul) {
-                $soulName = $soul.Current.Name
-                $bb = $soul.Current.BoundingRectangle
-                $soulW = [int][math]::Round($bb.Width)
-                $soulH = [int][math]::Round($bb.Height)
+            $cardCond = New-Object System.Windows.Automation.PropertyCondition(
+                [System.Windows.Automation.AutomationElement]::AutomationIdProperty, 'Launcher_Card_About')
+            $card = $root.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $cardCond)
+            if ($card) {
+                $card.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+                Start-Sleep -Milliseconds 900
+                $stateCond = New-Object System.Windows.Automation.PropertyCondition(
+                    [System.Windows.Automation.AutomationElement]::AutomationIdProperty, 'About_StateText')
+                foreach ($win in [System.Windows.Automation.AutomationElement]::RootElement.FindAll(
+                        [System.Windows.Automation.TreeScope]::Children,
+                        [System.Windows.Automation.Condition]::TrueCondition)) {
+                    if ($win.Current.ProcessId -ne $proc.Id) { continue }
+                    $soul = $win.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $stateCond)
+                    if ($soul) {
+                        $soulName = $soul.Current.Name
+                        $bb = $soul.Current.BoundingRectangle
+                        $soulW = [int][math]::Round($bb.Width)
+                        $soulH = [int][math]::Round($bb.Height)
+                        break
+                    }
+                }
             }
         }
         catch {
@@ -193,15 +209,15 @@ try {
         $bytes = Capture-Screen $shot
 
         # 断言
-        $okName = ($soulName.Length -eq 31)
+        $okName = ($soulName.Length -gt 0)
         $okWidth = ($soulW -gt 0) -and ($soulW -lt $winW)
         $okDpiEnough = ($winDpi -ge (96 * $pct / 100 - 1))
-        if (-not $okName) { $failures += "$pct%（灵魂句不是 31 字，读到 $($soulName.Length) 字）" }
-        if (-not $okWidth) { $failures += "$pct%（灵魂句放不下：$soulW > 窗口 $winW）" }
+        if (-not $okName) { $failures += "$pct%（关于页说明文字是空的）" }
+        if (-not $okWidth) { $failures += "$pct%（说明文字放不下：$soulW > 窗口 $winW）" }
         if (-not $okDpiEnough) { $failures += "$pct%（窗口 DPI=$winDpi 与缩放不符）" }
 
         $flag = if ($reachable) { '✅' } else { '⚠️' }
-        Write-Host ("  窗口 {0}x{1}　DPI={2}　灵魂句 {3} 字 / {4}x{5}px　截图 {6:N0} B  {7}" -f `
+        Write-Host ("  窗口 {0}x{1}　DPI={2}　说明文字 {3} 字 / {4}x{5}px　截图 {6:N0} B  {7}" -f `
             $winW, $winH, $winDpi, $soulName.Length, $soulW, $soulH, $bytes, $flag) -ForegroundColor DarkGray
 
         $rows += [pscustomobject]@{
@@ -250,7 +266,7 @@ $rows | Format-Table -AutoSize | Out-String | Write-Host
 
 $md = Join-Path $OutDir 'dpi-matrix.md'
 $sb = New-Object System.Text.StringBuilder
-[void]$sb.AppendLine('| 请求 | 实际缩放 | 窗口（物理像素） | GetDpiForWindow | 灵魂句字数 | 灵魂句尺寸 | 判定 | 截图 |')
+[void]$sb.AppendLine('| 请求 | 实际缩放 | 窗口（物理像素） | GetDpiForWindow | 说明文字字数 | 说明文字尺寸 | 判定 | 截图 |')
 [void]$sb.AppendLine('|---|---|---|---|---|---|---|---|')
 foreach ($r in $rows) {
     [void]$sb.AppendLine("| $($r.Want) | $($r.Actual) | $($r.Window) | $($r.WinDpi) | $($r.SoulLen) | $($r.SoulBox) | $($r.Verdict) | `$($r.Shot)` |")

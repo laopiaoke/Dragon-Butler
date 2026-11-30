@@ -142,7 +142,7 @@ try {
 
     # ---------- 3c. v2 真启动（要桌面，-SkipUi 时跳过）----------
     if (-not $SkipUi) {
-        Step 'v2 真启动（FlaUI：灵魂句 → 点关闭 → 进程退出）'
+        Step 'v2 真启动（FlaUI：关于页说明 → 点退出 → 进程退出）'
         $uiTestOut = (dotnet test "tests\DragonButler.App.UiTests\DragonButler.App.UiTests.csproj" `
                           -c Release --no-build 2>&1 | Out-String)
         $uiTestExit = $LASTEXITCODE

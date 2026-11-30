@@ -133,7 +133,7 @@
                                    FontSize="14"
                                    FontWeight="SemiBold"
                                    Foreground="#FFE8EDF4" />
-                        <TextBlock Text="版本与那句话"
+                        <TextBlock Text="功能说明与版本"
                                    FontSize="11"
                                    Margin="0,3,0,0"
                                    TextWrapping="Wrap"

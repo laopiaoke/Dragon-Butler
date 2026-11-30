@@ -13,11 +13,27 @@ namespace DragonButler.App;
 /// 跨进程（将来托管本体时）设父会把消息泵和 owner 关系搅乱，
 /// QQ 自己也没这么做（见 docs/plans/ui-reference-qq.md 的实测）。
 /// </para>
+///
+/// <para>
+/// <b>两种模式的窗口数是不同的</b>。经典模式下每张卡一扇独立窗，用户可以随便摆；
+/// 效率模式下只有一扇停泊窗，点别的卡是<b>换内容</b>，不是再开一扇——
+/// 这是 QQ 的真实形态：点另一个群聊，右侧那一栏整个换成新的会话，
+/// 不会越点越多。早期版本按「贴右侧横向并排」做，点三张卡就有三扇窗，
+/// 与用户看到的 QQ 不是一回事。
+/// </para>
 /// </summary>
 public sealed class WindowManager
 {
+    /// <summary>效率模式那扇唯一的停泊窗。字段为 null 表示还没开过。</summary>
+    private FeatureWindow? _docked;
+
+    /// <summary>停泊窗现在装的是哪张卡。换卡时只换内容，不动窗口。</summary>
+    private string? _dockedCardId;
+
     private readonly MainWindow _launcher;
     private readonly ShellSettingsStore _store;
+
+    /// <summary>经典模式下每张卡各自那扇窗。</summary>
     private readonly Dictionary<string, FeatureWindow> _open = new(StringComparer.Ordinal);
 
     /// <summary>启动器上一次被看到的左上角。跟随要用位移量，没有它就只剩重新贴靠。</summary>
@@ -49,21 +65,14 @@ public sealed class WindowManager
         set
         {
             if (_settings.Mode == value) return;
+            LauncherMode previous = _settings.Mode;
             _settings.Mode = value;
             Save();
 
-            // 切模式要立刻兑现，不能等用户再点一次卡片：
-            // 效率模式下所有窗贴回启动器右侧连成一体，经典模式下按错位排开——
-            // 只是「换了个单选按钮」而窗口原地不动，等于这个开关没接上。
-            if (value == LauncherMode.Efficiency)
-            {
-                Relayout();
-            }
-            else
-            {
-                int index = 0;
-                foreach (FeatureWindow window in _open.Values) CascadeAt(window, index++);
-            }
+            // 切模式要立刻兑现，不能等用户再点一次卡片。
+            // 两个方向都靠这套收敛：回效率模式必须把多扇窗并成一扇。
+            if (value == LauncherMode.Efficiency) CollapseToDocked();
+            else RestoreFromDocked(previous);
         }
     }
 
@@ -78,29 +87,80 @@ public sealed class WindowManager
         }
     }
 
-    /// <summary>这张卡现在有没有窗口开着。</summary>
-    public bool IsOpen(string cardId) => _open.ContainsKey(cardId);
+    /// <summary>当前总共开了几扇功能窗。测试数窗口用。</summary>
+    public int OpenCount => _settings.Mode == LauncherMode.Efficiency
+        ? (_docked == null ? 0 : 1)
+        : _open.Count;
 
-    /// <summary>已开窗口数。测试与状态行要读。</summary>
-    public int OpenCount => _open.Count;
+    /// <summary>停泊窗现在装的是哪张卡；没开或经典模式时为 null。</summary>
+    public string? DockedCardId => _settings.Mode == LauncherMode.Efficiency ? _dockedCardId : null;
+
+    /// <summary>这张卡现在是不是正被显示着。</summary>
+    public bool IsOpen(string cardId) => _settings.Mode == LauncherMode.Efficiency
+        ? _dockedCardId == cardId
+        : _open.ContainsKey(cardId);
 
     /// <summary>
-    /// 打开一张卡的窗口。已经开着就聚焦，不重复开——
-    /// 「点两下开出两个一样的窗」是这类壳最容易犯的错。
+    /// 打开一张卡。
+    ///
+    /// <para>
+    /// 效率模式：<b>永远只有一扇窗</b>。已经开着就换内容 + 聚焦，位置尺寸一律不动
+    /// （类 QQ 换会话不换窗）；还没开就开一扇，贴在启动器右侧。
+    /// </para>
+    /// <para>
+    /// 经典模式：每张卡各自一扇，已经开着就聚焦，不重复开。
+    /// </para>
     /// </summary>
     public FeatureWindow Open(string cardId, string caption, object body, string status)
     {
-        if (_open.TryGetValue(cardId, out FeatureWindow? existing))
+        if (_settings.Mode == LauncherMode.Efficiency)
         {
-            if (existing.WindowState == WindowState.Minimized)
+            if (_docked == null)
             {
-                existing.WindowState = WindowState.Normal;
+                _docked = CreateWindow(cardId, caption, body, status);
+                _dockedCardId = cardId;
+                _docked.Closed += (_, _) => OnDockedClosed();
+
+                // 先摆位再 Show：Show 之后再设 Left/Top 会有一段可见的跳位。
+                DockToLauncher(_docked);
+                _docked.Show();
+                return _docked;
             }
 
+            // 已经有停泊窗：只换内容。位置、尺寸、窗口句柄都不动。
+            if (_dockedCardId != cardId)
+            {
+                _dockedCardId = cardId;
+                _docked.CardId = cardId;
+                _docked.SetCaption(caption);
+                _docked.SetBody(body);
+                _docked.SetStatus(status);
+                UiDiagnostics.Trace($"docked 跳转 {cardId}");
+            }
+
+            if (_docked.WindowState == WindowState.Minimized) _docked.WindowState = WindowState.Normal;
+            _docked.Activate();
+            return _docked;
+        }
+
+        if (_open.TryGetValue(cardId, out FeatureWindow? existing))
+        {
+            if (existing.WindowState == WindowState.Minimized) existing.WindowState = WindowState.Normal;
             existing.Activate();
             return existing;
         }
 
+        var window = CreateWindow(cardId, caption, body, status);
+        _open[cardId] = window;
+        window.Closed += (_, _) => _open.Remove(cardId);
+
+        CascadeAt(window, _open.Count - 1);
+        window.Show();
+        return window;
+    }
+
+    private FeatureWindow CreateWindow(string cardId, string caption, object body, string status)
+    {
         var window = new FeatureWindow
         {
             CardId = cardId,
@@ -109,102 +169,121 @@ public sealed class WindowManager
         window.SetCaption(caption);
         window.SetBody(body);
         window.SetStatus(status);
-        window.Closed += (_, _) => _open.Remove(cardId);
-
-        _open[cardId] = window;
-
-        Relayout();
-
-        window.Show();
         return window;
+    }
+
+    private void OnDockedClosed()
+    {
+        // 用户自己关掉了停泊窗：回到「一扇都没开」的状态。
+        // 下次点卡片会重新开一扇——而不是记住刚才装的是哪张，那样看起来像没关掉。
+        _docked = null;
+        _dockedCardId = null;
+        UiDiagnostics.Trace("docked 已关闭");
     }
 
     public void Close(string cardId)
     {
+        if (_settings.Mode == LauncherMode.Efficiency)
+        {
+            if (_dockedCardId == cardId) _docked?.Close();
+            return;
+        }
+
         if (_open.TryGetValue(cardId, out FeatureWindow? window)) window.Close();
     }
 
     public void CloseAll()
     {
-        foreach (FeatureWindow window in _open.Values.ToList())
-        {
-            window.Closed -= null;
-            window.Close();
-        }
+        _docked?.Close();
+        _docked = null;
+        _dockedCardId = null;
 
+        foreach (FeatureWindow window in _open.Values.ToList()) window.Close();
         _open.Clear();
     }
 
-    /// <summary>把窗贴到启动器右侧。切模式、首次打开都走这里，保证只有一个贴靠算法。</summary>
     /// <summary>
-    /// 把已开的窗按 <see cref="ShellSettings.Mode"/> 重新摆一遍。
+    /// 效率模式：把多扇窗收成一扇。
     ///
     /// <para>
-    /// 开窗、切模式都走这一处：效率模式下按序号依次贴启动器右侧（不让第二扇盖住第一扇），
-    /// 经典模式下按序号错位排开。两个入口各写一份的话，迟早一边改了另一边没改。
+    /// 从经典模式切回来时，用户可能开着好几扇。收敛规则是「留下最后打开的那扇」——
+    /// 它最可能是用户正在看的那扇。其余的直接关掉，不是藏起来：
+    /// 藏起来会留下一堆看不见的窗口，退出时要一个个关，还容易漏。
     /// </para>
     /// </summary>
-    private void Relayout()
+    private void CollapseToDocked()
     {
-        bool efficiency = _settings.Mode == LauncherMode.Efficiency;
-
-        // 按卡 id 排序再摆，否则 Dictionary 的遍历顺序一变，窗口就跳位置。
-        var ordered = _open
-            .OrderBy(pair => pair.Key, StringComparer.Ordinal)
-            .Select(pair => pair.Value)
-            .ToList();
-
-        for (int i = 0; i < ordered.Count; i++)
+        if (_open.Count == 0)
         {
-            if (efficiency) DockToLauncher(ordered[i], i);
-            else CascadeAt(ordered[i], i);
+            if (_docked != null) DockToLauncher(_docked);
+            return;
         }
+
+        // 最后打开的那扇 = 最近 Show 的那扇。Dictionary 保序，取末尾。
+        FeatureWindow keep = _open.Last().Value;
+        string keepId = _open.Last().Key;
+        string caption = keep.CaptionText;
+        string status = keep.StatusText;
+
+        foreach (var pair in _open.Where(p => !ReferenceEquals(p.Value, keep)).ToList())
+        {
+            pair.Value.Close();
+        }
+
+        _open.Clear();
+
+        // 复用那一扇窗，换角色当停泊窗：句柄与已加载的内容都不白费。
+        _docked = keep;
+        _dockedCardId = keepId;
+        _docked.CardId = keepId;
+        _docked.Closed += (_, _) => OnDockedClosed();
+        DockToLauncher(_docked);
+
+        UiDiagnostics.Trace($"收敛为停泊窗 {keepId}（内容 {caption} / {status}）");
     }
+
     /// <summary>
-    /// 效率模式下这一扇该放哪：沿启动器右侧依次横向排开，排到工作区右边缘就换行往下。
+    /// 经典模式：把停泊窗还原成独立窗。
     ///
     /// <para>
-    /// 全都贴同一坐标的话，开第二张卡就把第一扇整个盖住；
-    /// 只错开二三十像素也还是盖住，用户看不出「其实开了两个」。
-    /// 横向并排能一眼看到开了几扇，这也是 QQ 双栏那种「连成一片」的样子。
+    /// 直接把那一扇切成经典模式的独立窗最省事——用户看到的还是同一页内容，
+    /// 只是它不再贴着启动器。切过去之后它就可以被随便摆了。
     /// </para>
     /// </summary>
-    private void DockToLauncher(FeatureWindow window, int index = 0)
+    private void RestoreFromDocked(LauncherMode previous)
     {
-        LayoutBox work = WorkBox();
-        LayoutBox first = WindowPlacement.AttachRight(
+        if (_docked == null) return;
+        if (previous == LauncherMode.Efficiency && _dockedCardId != null)
+        {
+            _open[_dockedCardId] = _docked;
+            FeatureWindow window = _docked;
+            window.Closed += (_, _) => _open.Remove(window.CardId);
+            CascadeAt(window, _open.Count - 1);
+        }
+
+        _docked = null;
+        _dockedCardId = null;
+    }
+
+    /// <summary>
+    /// 效率模式下停泊窗该放哪：贴启动器右侧，接缝不留缝。
+    /// 窗口位置尺寸在跳转内容时<b>不动</b>——只有这里会改它。
+    /// </summary>
+    private void DockToLauncher(FeatureWindow window)
+    {
+        LayoutBox target = WindowPlacement.AttachRight(
             LauncherBox(),
             window.Width,
             window.Height,
-            work);
-
-        double left = first.Left;
-        double top = first.Top;
-        int perRow = Math.Max(1, (int)((work.Right - first.Left) / Math.Max(1, window.Width)));
-
-        for (int i = 0; i < index; i++)
-        {
-            int column = (i + 1) % perRow;
-            int row = (i + 1) / perRow;
-            left = first.Left + (column * window.Width);
-            top = first.Top + (row * window.Height);
-            if (left + window.Width > work.Right + 0.5 || top + window.Height > work.Bottom + 0.5)
-            {
-                left = first.Left;
-                top = first.Top + ((i + 1) * 28);
-            }
-        }
-
-        LayoutBox target = WindowPlacement.Clamp(
-            new LayoutBox(left, top, window.Width, window.Height),
-            work);
+            WorkBox());
 
         window.Left = target.Left;
         window.Top = target.Top;
     }
+
     /// <summary>
-    /// 按序号错位摆一个窗。切到经典模式要重排已开的窗，那时序号由调用方给——
-    /// 拿 <c>_open.Count - 1</c> 会让所有窗算出同一个位置，叠成一摞。
+    /// 按序号错位摆一扇独立窗。经典模式下开窗与切换都要重排，
+    /// 序号由调用方给——拿 <c>_open.Count - 1</c> 会让所有窗算出同一个位置，叠成一摞。
     /// </summary>
     private void CascadeAt(FeatureWindow window, int index)
     {
@@ -224,14 +303,7 @@ public sealed class WindowManager
         window.Left = placed.Left;
         window.Top = placed.Top;
     }
-    /// <summary>
-    /// 启动器被拖走。
-    ///
-    /// <para>
-    /// 只有「效率模式 + 跟随开关打开」时才动别人的窗。经典模式下窗口各走各的，
-    /// 跟随开关关掉之后也一样——那正是「= QQ 原生行为」的意思。
-    /// </para>
-    /// </summary>
+
     /// <summary>
     /// 窗口有没有被真正摆到某个位置。WPF 在布局前把 Left/Top 报成 NaN，
     /// 拿 NaN 去做加减得到的还是 NaN，最后赋值给 Left 会被静默忽略。
@@ -246,6 +318,15 @@ public sealed class WindowManager
         _lastLauncherPos = new Point(_launcher.Left, _launcher.Top);
         UiDiagnostics.Trace($"sync launcher={_lastLauncherPos}");
     }
+
+    /// <summary>
+    /// 启动器被拖走。
+    ///
+    /// <para>
+    /// 只有「效率模式 + 跟随开关打开」时才动别人的窗。经典模式下窗口各走各的，
+    /// 跟随开关关掉之后也一样——那正是「= QQ 原生行为」的意思。
+    /// </para>
+    /// </summary>
     private void OnLauncherMoved(object? sender, EventArgs e)
     {
         if (!IsPlaced()) return;
@@ -255,7 +336,7 @@ public sealed class WindowManager
         double dy = now.Y - _lastLauncherPos.Y;
         _lastLauncherPos = now;
 
-        UiDiagnostics.Trace($"moved now={now} d=({dx},{dy}) mode={_settings.Mode} follow={_settings.FollowLauncher} open={_open.Count}");
+        UiDiagnostics.Trace($"moved now={now} d=({dx},{dy}) mode={_settings.Mode} follow={_settings.FollowLauncher} open={OpenCount}");
 
         if (dx == 0 && dy == 0) return;
         if (_settings.Mode != LauncherMode.Efficiency || !_settings.FollowLauncher) return;
@@ -264,28 +345,26 @@ public sealed class WindowManager
         var before = new LayoutBox(now.X - dx, now.Y - dy, 0, 0);
         var after = new LayoutBox(now.X, now.Y, 0, 0);
 
-        foreach (FeatureWindow window in _open.Values)
+        // 效率模式只有一扇窗要看。
+        if (_docked == null || _docked.WindowState == WindowState.Minimized) return;
+
+        LayoutBox moved = WindowPlacement.FollowBy(
+            new LayoutBox(_docked.Left, _docked.Top, _docked.Width, _docked.Height),
+            before,
+            after,
+            work);
+
+        if (double.IsNaN(moved.Left) || double.IsNaN(moved.Top))
         {
-            if (window.WindowState == WindowState.Minimized) continue;
-
-            LayoutBox moved = WindowPlacement.FollowBy(
-                new LayoutBox(window.Left, window.Top, window.Width, window.Height),
-                before,
-                after,
-                work);
-
-            if (double.IsNaN(moved.Left) || double.IsNaN(moved.Top))
-            {
-                // 功能窗自己还没摆过位，跟着算没有意义——直接按接缝重新贴上去。
-                UiDiagnostics.Trace($"follow {window.Title} 未就位，改为重新贴靠");
-                DockToLauncher(window, 0);
-                continue;
-            }
-
-            UiDiagnostics.Trace($"follow {window.Title} {window.Left},{window.Top} -> {moved.Left},{moved.Top}");
-            window.Left = moved.Left;
-            window.Top = moved.Top;
+            // 停泊窗自己还没摆过位，跟着算没有意义——直接按接缝重新贴上去。
+            UiDiagnostics.Trace("follow 停泊窗未就位，改为重新贴靠");
+            DockToLauncher(_docked);
+            return;
         }
+
+        UiDiagnostics.Trace($"follow 停泊窗 {_docked.Left},{_docked.Top} -> {moved.Left},{moved.Top}");
+        _docked.Left = moved.Left;
+        _docked.Top = moved.Top;
     }
 
     private LayoutBox LauncherBox()

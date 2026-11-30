@@ -10,6 +10,11 @@ namespace DragonButler.App;
 /// <c>WindowManager</c>：位置策略要在多个窗口之间统一算，写进窗里就变成
 /// 每个窗各算一遍，迟早不一致。
 /// </para>
+///
+/// <para>
+/// 效率模式下这扇窗会被<b>反复换内容</b>（点另一张卡不换窗只换内容），
+/// 所以体和状态必须是可读回再设的，不能只写不读。
+/// </para>
 /// </summary>
 public partial class FeatureWindow : Window
 {
@@ -18,14 +23,39 @@ public partial class FeatureWindow : Window
         InitializeComponent();
     }
 
-    /// <summary>窗在管理器里的身份（卡片 id）。管理器靠它判断「这张卡是不是已经开着了」。</summary>
-    public string CardId { get; init; } = "";
+    /// <summary>
+    /// 窗在管理器里的身份（卡片 id）。效率模式下换内容时要跟着改，
+    /// 所以不能是 <c>init</c>。
+    /// </summary>
+    public string CardId { get; set; } = "";
 
-    public void SetCaption(string caption) => CaptionText.Text = caption;
+    /// <summary>标题栏上那行字。切模式收敛窗口时要能读回来重设。</summary>
+    public string CaptionText => CaptionLabel.Text;
 
-    public void SetStatus(string status) => StatusText.Text = status;
+    /// <summary>底部状态行。同上。</summary>
+    public string StatusText => StatusLabel.Text;
 
-    public void SetBody(object body) => BodyHost.Content = body;
+    /// <summary>当前塞进来的内容。切模式复用窗口时要把它搬到新角色上。</summary>
+    public object? Body { get; private set; }
+
+    /// <summary>
+    /// 标题栏那行字。窗口自身的 <see cref="Window.Title"/> 必须一起改：
+    /// 效率模式换卡时用户看的是窗内那行，但 UIA 与任务栏读的是窗口标题，
+    /// 只改一处就会出现「界面已经换成设置、辅助工具还念着演示」。
+    /// </summary>
+    public void SetCaption(string caption)
+    {
+        CaptionLabel.Text = caption;
+        Title = caption;
+    }
+
+    public void SetStatus(string status) => StatusLabel.Text = status;
+
+    public void SetBody(object body)
+    {
+        Body = body;
+        BodyHost.Content = body;
+    }
 
     /// <summary>
     /// 最小化。用 <see cref="WindowState"/> 而不是 Win32 <c>ShowWindow</c>：

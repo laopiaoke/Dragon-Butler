@@ -47,10 +47,10 @@ Kimi 未跑（这台机器原本没有 Kimi CLI，已装好 `~/.kimi-code/bin/ki
 | 失败段**只在真有失败项时**出现 | ✅ `if (badList.Count > 0)` 包住 |
 | 「内置插件配置」不建组 | ✅ 代码里没有这一段的构造；理由：`PluginContract` 只有外部接口、`PluginLoader.Scan()` 只扫目录 |
 | 行样式：图标 40×40 圆角 8、名称 15 号、说明 13 号、行高 ≥64 | ✅ 探针 `插件/行样式达标` 五项逐一断言 |
-| 空态灵魂句**字节级原样** | ✅ SHA256 与 `c00397a^` 版一致（`B619A7A0…`，93 字节） |
+| 空态定稿文案**字节级原样** | ✅ SHA256 与 `c00397a^` 版一致（`B619A7A0…`，93 字节） |
 | 没有假的「启用/停用」开关 | ✅ `BuildPluginRow` 方法体内 `ToggleButton` / `SwitchStyle` 均为 False |
 
-🔴 需要你亲眼确认的：三张图对照 —— `plugins.png`（两段都在）、`plugins_ok.png`（只有一段，没有空的「加载失败」标题）、`plugins_empty.png`（只有灵魂句那一行，居中）。
+🔴 需要你亲眼确认的：三张图对照 —— `plugins.png`（两段都在）、`plugins_ok.png`（只有一段，没有空的「加载失败」标题）、`plugins_empty.png`（只有定稿文案那一行，居中）。
 
 ### M11-5 主题切换截图淡出
 
@@ -77,7 +77,7 @@ Kimi 未跑（这台机器原本没有 Kimi CLI，已装好 `~/.kimi-code/bin/ki
 | UI 线程违规 | ✅ 无新增跨线程直写 |
 | 新的死字符串 / 魔法数字 | ⚠️ 新增代码里有 `MinHeight = 64`、`Width/Height = 40`、`MaxWidth = 320`、`FontSize 10.5/12/12.5/13/15/16`、`LineHeight = 21` 等裸数字 —— 这些是布局规格值（任务书 §3.1 直接给的），项目里既有代码也是这个风格（`SetRow` 等都是内联数字），不算新债。 |
 | 大文件完整性 | ✅ `MainWindow.xaml` `XmlDocument.Load` 通过；`MainWindow.xaml.cs` 编译 0/0；文件大小闸门 OK |
-| 灵魂句 | ✅ 未改动 |
+| 定稿文案 | ✅ 未改动 |
 
 ## 三 随机抽 3 条生效证明核对（§8 第 ③ 项）
 
@@ -105,7 +105,7 @@ $stub = "tests\StubTool\bin\Release\net8.0\StubTool.exe"
 & $exe ui rows             # 零滚动硬闸门，末尾 fold summary=True start=True add=True，退出码 0
 & $exe ui plugins          # 出 plugins.png（两段）
 & $exe ui plugins_ok       # 出 plugins_ok.png（只有已加载）
-& $exe ui plugins_empty    # 出 plugins_empty.png（灵魂句）
+& $exe ui plugins_empty    # 出 plugins_empty.png（定稿文案）
 & $exe ui panes            # 出 pane_tools.png 等六张
 ```
 
