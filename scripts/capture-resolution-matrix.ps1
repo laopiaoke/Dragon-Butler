@@ -117,7 +117,7 @@ function Get-DpiMap {
     # 所以同一批 level 值在不同分辨率上落到的百分比不一样，只能每个分辨率扫一遍。
     # 返回 百分比 → level 的映射；同一个百分比只记第一次命中的那个 level。
     $map = @{}
-    foreach ($lv in @(-5, -4, -3, -2, -1, 0, 1, 2, 3, 4, 5, 6, 7, 8)) {
+    foreach ($lv in @(-8, -7, -6, -5, -4, -3, -2, -1, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14)) {
         $path = Get-DpiRegPath
         if ($path) { Set-ItemProperty -LiteralPath $path -Name DpiValue -Value $lv -Type DWord }
         $null = [DisplayNative]::SetDpiLevel($lv)
