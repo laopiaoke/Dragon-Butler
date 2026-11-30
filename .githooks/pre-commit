@@ -22,9 +22,7 @@ if [ "$branch" = "main" ]; then
   exit 1
 fi
 
-# LFS 自己的钩子还得跑，不然大文件不进对象库。
-if command -v git-lfs >/dev/null 2>&1; then
-  git lfs pre-commit "$@"
-fi
+# 这里不调 git lfs：git-lfs 3.8.1 只提供 pre-push / post-checkout / post-commit /
+# post-merge 四个钩子，没有 pre-commit。写了会每次提交多打一行 "unknown command"。
 
 exit 0
