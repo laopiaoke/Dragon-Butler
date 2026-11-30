@@ -42,6 +42,22 @@ public sealed class DemoRun
     /// <summary>已经结束的那些轮的留痕，按时间顺序。</summary>
     public IReadOnlyList<RunRecord> History => _history;
 
+    /// <summary>
+    /// 这一轮是不是「整队重跑」。判据：上一轮崩了、且今天还没有任何工具跑成。
+    ///
+    /// <para>
+    /// 产品裁决 4：行为不改，但必须提前说清楚「本次从第 1 个工具重跑」。
+    /// 这里算的是真值，不是界面自己猜的。
+    /// </para>
+    /// </summary>
+    public bool IsRestart { get; private set; }
+
+    /// <summary>重跑告知的正文；不是重跑时为空串。</summary>
+    public string RestartNotice { get; private set; } = "";
+
+    /// <summary>上一轮崩掉时留下的原因，给重跑告知引用。</summary>
+    private string? _lastFailureReason;
+
     /// <summary>往前拨时钟。演示用。</summary>
     public void Advance(TimeSpan delta) => Now = Now.Add(delta);
 
@@ -59,9 +75,53 @@ public sealed class DemoRun
     private void NextRoundIfDecided()
     {
         if (!_supervisor.IsDecided) return;
+
+        RunVerdict? last = _supervisor.Verdict;
+        if (last != null && last.Phase == RunPhase.Failed)
+        {
+            _lastFailureReason = last.Reason;
+        }
+
         _history.AddRange(_supervisor.Records);
         Now = Now.AddMinutes(1);
         Start();
+    }
+
+    /// <summary>
+    /// 模拟「第二天点接着跑」：上一趟崩了、当天一个工具都没跑成，
+    /// 于是这次是整队重跑。返回给界面用的告知文案。
+    /// </summary>
+    public string TriggerRestart()
+    {
+        // 先确保有「上一轮崩了」这个前提：没有就当场造一次崩溃。
+        if (_lastFailureReason == null)
+        {
+            if (!_supervisor.IsDecided) TriggerCrash(3);
+            else NextRoundIfDecided();
+            _lastFailureReason = _supervisor.Verdict?.Reason ?? "上一趟没跑完";
+            _history.AddRange(_supervisor.Records);
+            Now = Now.AddMinutes(1);
+        }
+
+        IsRestart = RunSupervisor.ShouldTellRestart(lastRunCrashed: true, completedToday: 0);
+        RestartNotice = IsRestart
+            ? RunSupervisor.DescribeRestart(_lastFailureReason)
+            : "";
+
+        Start();
+
+        if (IsRestart)
+        {
+            _supervisor.OnSignal(new RunSignal(RunSignalKind.Progress, Now), Now);
+            // 告知本身也要留痕，否则「说过了」只活在这个字符串里。
+            _supervisor.Notifications.Record(
+                "本次是整队重跑",
+                NotifyOutcome.Sent,
+                RestartNotice,
+                Now);
+        }
+
+        return RestartNotice;
     }
 
     /// <summary>形态一：非零退出。11/27 的第一种。</summary>

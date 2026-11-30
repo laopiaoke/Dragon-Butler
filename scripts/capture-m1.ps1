@@ -84,7 +84,8 @@ try {
         @{ Id = 'Dragon_Trigger_Crash'; Name = 'm1-1-crash.png'; Label = '崩溃退出' },
         @{ Id = 'Dragon_Trigger_AttachFail'; Name = 'm1-2-attachfail.png'; Label = '信号源挂不上' },
         @{ Id = 'Dragon_Trigger_NoProgress'; Name = 'm1-3-noprogress.png'; Label = '三十分钟没进展' },
-        @{ Id = 'Dragon_Trigger_Success'; Name = 'm1-4-success.png'; Label = '正常跑完' }
+        @{ Id = 'Dragon_Trigger_Success'; Name = 'm1-4-success.png'; Label = '正常跑完' },
+        @{ Id = 'Dragon_Trigger_Restart'; Name = 'm1-5-restart.png'; Label = '第二天接着跑' }
     )
 
     foreach ($c in $cases) {
@@ -100,6 +101,13 @@ try {
         $state = $featureWin.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $stateCond)
         $stateText = if ($state) { $state.Current.Name } else { '(读不到)' }
         Write-Output ("[{0}] 状态 = {1}" -f $c.Label, $stateText)
+
+        $restartCond = New-Object System.Windows.Automation.PropertyCondition(
+            [System.Windows.Automation.AutomationElement]::AutomationIdProperty, 'Dragon_RestartText')
+        $restartEl = $featureWin.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $restartCond)
+        if ($restartEl -and -not $restartEl.Current.IsOffscreen) {
+            Write-Output ("  重跑告知 = " + $restartEl.Current.Name)
+        }
 
         Shot (Join-Path $shotDir $c.Name)
     }

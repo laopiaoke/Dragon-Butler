@@ -48,6 +48,15 @@ internal static class DragonRunPanel
         AutomationProperties.SetAutomationId(threshold, "Dragon_ThresholdText");
         host.Children.Add(threshold);
 
+        // 「重跑」状态的常驻位置。不是重跑时这一段整块隐藏——
+        // 一条永远挂着「本次不是重跑」的说明比不写更吵。
+        TextBlock restart = Line("", 11, Warn);
+        restart.Margin = new Thickness(0, 8, 0, 0);
+        restart.TextWrapping = TextWrapping.Wrap;
+        restart.Visibility = Visibility.Collapsed;
+        AutomationProperties.SetAutomationId(restart, "Dragon_RestartText");
+        host.Children.Add(restart);
+
         host.Children.Add(Spacer(14));
         host.Children.Add(Line("按真实形态触发看看", 12, Primary, FontWeights.SemiBold));
 
@@ -72,6 +81,10 @@ internal static class DragonRunPanel
             "Dragon_Trigger_Success", "正常跑完",
             "对照组：没事的时候不该喊人。",
             () => { demo.TriggerSuccess(); repaint[0]?.Invoke(); }));
+        buttons.Children.Add(Trigger(
+            "Dragon_Trigger_Restart", "第二天接着跑",
+            "上一趟崩了、当天还没跑成任何一项，于是这次是整队重跑。",
+            () => { demo.TriggerRestart(); repaint[0]?.Invoke(); }));
         host.Children.Add(buttons);
 
         host.Children.Add(Spacer(16));
@@ -96,6 +109,11 @@ internal static class DragonRunPanel
             detail.Text = verdict == null
                 ? "还没有结论。"
                 : verdict.Reason;
+
+            restart.Text = demo.RestartNotice;
+            restart.Visibility = demo.IsRestart && demo.RestartNotice.Length > 0
+                ? Visibility.Visible
+                : Visibility.Collapsed;
 
             records.Children.Clear();
             foreach (RunRecord record in demo.History)
