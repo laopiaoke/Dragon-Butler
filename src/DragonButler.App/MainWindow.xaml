@@ -4,7 +4,7 @@
         Title="一条龙管家"
         Width="880" Height="440"
         MinWidth="720" MinHeight="300"
-        WindowStartupLocation="CenterScreen"
+        WindowStartupLocation="Manual"
         Background="#FF1B2430"
         FontFamily="Microsoft YaHei UI, Segoe UI"
         AutomationProperties.AutomationId="App_Window"
