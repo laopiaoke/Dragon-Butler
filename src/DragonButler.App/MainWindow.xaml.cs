@@ -1,92 +1,81 @@
 using System.Windows;
+using System.Windows.Controls;
 using DragonButler.Core;
 
 namespace DragonButler.App;
 
 /// <summary>
-/// v2 / M0 的主窗。只做两件事：把灵魂句摆出来、让「关闭」按钮真的关掉窗口。
+/// v2 / UI01 的启动器。窄长条，点卡片开功能窗，底部切模式与退出。
+///
+/// <para>
+/// M0 留下的两条机制在这里继承：<see cref="FitToWorkArea"/> 让窄屏不越界，
+/// <see cref="FitSoulTextToOneLine"/> 保单行——只是现在灵魂句搬进了「关于」窗，
+/// 缩字号那套跟着搬过去（见 <see cref="AboutBody"/>）。
+/// </para>
 /// </summary>
 public partial class MainWindow : Window
 {
+    private readonly ShellSettingsStore _store;
+    private WindowManager? _manager;
+
     public MainWindow()
     {
         InitializeComponent();
 
-        // 直接赋值而不是设 DataContext：M0 没有 ViewModel，
-        // 引入 Mvvm 是为了基建冻结，不是为了现在就用它。
-        SoulTextBlock.Text = SoulText.PluginEmpty;
+        _store = new ShellSettingsStore(ShellSettingsStore.ResolvePath());
+        ShellSettings settings = _store.Load();
+
+        // 复选框与单选按钮的初始态必须与读回来的设置一致，
+        // 否则「重启后记得上次的选择」只是 UI 上看起来记得。
+        ModeEfficiency.IsChecked = settings.Mode == LauncherMode.Efficiency;
+        ModeClassic.IsChecked = settings.Mode == LauncherMode.Classic;
+
+        _manager = new WindowManager(this, _store, settings);
 
         FitToWorkArea();
-        FitSoulTextToOneLine();
+
+        ApplyDiagnosticSizeOverride();
+        UiDiagnostics.DumpAfterFirstFrame(this);
     }
 
     /// <summary>
-    /// 灵魂句要一行放得下。
+    /// 只给排查用的尺寸覆盖：<c>DRAGONBUTLER_DIAG_SIZE=WxH</c>。
     ///
     /// <para>
-    /// 它是这一屏唯一的内容，换行之后「——管家自己就能跑完一套」会被切到第二行，
-    /// 800×600 实测就是这样。缩字号比换行好：句子读起来还是一整句，
-    /// 而且 22 号在 880 宽的窗里本来就偏大，缩到 20 仍然好读。
-    /// </para>
-    ///
-    /// <para>
-    /// 只在这个窗口上缩，不去动 XAML 的默认值——大屏上就该用 22 号。
-    /// 缩到 14 还放不下就停手，让它换行：再小下去就不像给人看的字了。
+    /// 存在的理由：白屏只在这台机器的这个窗口尺寸上出现，要逐档排除
+    /// 「是尺寸触发的呈现问题」还是「XAML 本身的问题」，改一次 XAML 重编一次太慢。
+    /// 非诊断模式下这个方法直接返回，产品行为不受影响。
     /// </para>
     /// </summary>
-    private void FitSoulTextToOneLine()
+    private void ApplyDiagnosticSizeOverride()
     {
-        const double MinFontSize = 14;
-        const double OriginalFontSize = 22;
+        if (!UiDiagnostics.Enabled) return;
 
-        // 布局还没算完时 AvailableWidth 是 0，量出来的宽度没有意义。
-        // 先把当前值记下来，等 Loaded 之后再算一遍。
-        SoulTextBlock.Loaded += (_, _) =>
-        {
-            double fontSize = OriginalFontSize;
-            while (fontSize > MinFontSize && !FitsOnOneLine(fontSize))
-            {
-                fontSize -= 1;
-            }
-            SoulTextBlock.FontSize = fontSize;
-        };
+        string? spec = Environment.GetEnvironmentVariable("DRAGONBUTLER_DIAG_SIZE");
+        if (string.IsNullOrWhiteSpace(spec)) return;
+
+        string[] parts = spec.Split('x', 'X');
+        if (parts.Length != 2) return;
+        if (!double.TryParse(parts[0], out double w) || !double.TryParse(parts[1], out double h)) return;
+        if (w < 100 || h < 100) return;
+
+        MinWidth = 0;
+        MinHeight = 0;
+        Width = w;
+        Height = h;
     }
 
-    private bool FitsOnOneLine(double fontSize)
-    {
-        var probe = new System.Windows.Controls.TextBlock
-        {
-            Text = SoulTextBlock.Text,
-            FontFamily = SoulTextBlock.FontFamily,
-            FontSize = fontSize,
-            FontWeight = SoulTextBlock.FontWeight,
-            TextWrapping = TextWrapping.NoWrap,
-        };
-        probe.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
-        return probe.DesiredSize.Width <= SoulTextBlock.ActualWidth + 0.5;
-    }
+    /// <summary>给测试与后续任务读的窗口管理器。</summary>
+    public WindowManager Manager => _manager!;
 
     /// <summary>
-    /// 把窗口收进当前工作区。
-    ///
-    /// <para>
-    /// XAML 里写的是 880×440 DIP，那是「按 100% 缩放、1920×1080 时该多大」。
-    /// 但 DIP 会随缩放放大成物理像素：125% 时 880 DIP = 1100 物理像素，
-    /// 在 1024×768 的屏上就超出去了，用户看不到右边那一截。
-    /// 分辨率矩阵实测有三组会越界（800×600@100%、1024×768@125%、1280×1024@150%），
-    /// 所以这里按工作区兜底。
-    /// </para>
-    ///
-    /// <para>
-    /// 只缩小、不放大：放大等于替用户决定「你有大屏就该用大窗」，
-    /// 而 M0 的窗口本来就只有一句字。
-    /// </para>
+    /// 把窗口收进当前工作区。M0 的同名方法在这里沿用，只是窗口从
+    /// 880×440 变成了 320×672 的长条：越界的风险从「太宽」变成「太高」
+    /// （800×600 时 672 DIP 已经快顶满，任务栏一压就出界）。
     /// </summary>
     private void FitToWorkArea()
     {
-        // SystemParameters.WorkArea 的单位就是 DIP，和 XAML 里的 Width/Height 同单位，
-        // 直接比即可。留 24 DIP 是为了不贴着任务栏和屏幕边缘。
-        const double Margin = 24;
+        const double Margin = 16;
 
         Rect work = SystemParameters.WorkArea;
         double workW = work.Width - Margin * 2;
@@ -96,25 +85,221 @@ public partial class MainWindow : Window
         if (Width > workW) Width = workW;
         if (Height > workH) Height = workH;
 
-        // MinWidth/MinHeight 也得跟着降，否则窗口会被这两个下限顶回去，
-        // 缩小就成了空操作。
+        // 下限跟着降，否则缩到 752 又被 MinWidth 顶回去，成了空操作。
         if (MinWidth > Width) MinWidth = Width;
         if (MinHeight > Height) MinHeight = Height;
 
-        // 位置自己算，不用 WindowStartupLocation="CenterScreen"：
-        // 系统是按 XAML 里那个 880×440 居中的，等我们把它缩到 752，
-        // 窗口就贴在左边、右边空一块（800×600 实测就是这样）。
-        // 这里按缩小后的尺寸重新居中，并夹进工作区，别让它跑到屏幕外。
-        Left = Math.Max(work.Left + Margin, work.Left + (work.Width - Width) / 2);
+        // 长条靠左站：QQ 的长条也从屏幕左侧起。夹进工作区，别贴到任务栏上。
+        Left = Math.Max(work.Left + Margin, work.Left + Margin);
         Top = Math.Max(work.Top + Margin, work.Top + (work.Height - Height) / 2);
     }
 
+    private void CardDemo_Click(object sender, RoutedEventArgs e)
+        => _manager!.Open(
+            "demo",
+            "演示",
+            DemoBody(),
+            "功能窗口骨架，内容待后续任务填充。");
+
+    private void CardSettings_Click(object sender, RoutedEventArgs e)
+        => _manager!.Open(
+            "settings",
+            "设置",
+            SettingsBody(),
+            "本任务只有一项：移动主窗时功能窗跟随。");
+
+    private void CardAbout_Click(object sender, RoutedEventArgs e)
+        => _manager!.Open(
+            "about",
+            "关于",
+            AboutBody(),
+            "v2 / UI01 骨架。业务功能从 M1 开始。");
     /// <summary>
-    /// 关闭按钮的退出路径：<c>Close()</c> → 最后一个窗口关闭 →
-    /// <c>Application.ShutdownMode</c>（默认 <c>OnLastWindowClose</c>）→
-    /// 消息循环结束 → <see cref="App"/> 的 <c>Main</c> 返回 → 进程退出。
-    /// 这条链上没有任何 <c>Process.Kill</c> 或后台线程，所以「关窗即退干净」
-    /// 是结构保证，不是靠代码去清理。
+    /// 演示窗的正文：一句说明 + 一个按钮。按钮存在的意义是证明
+    /// 「卡片 → 窗口 → 交互」这条链路真的通着，不是一个静态截图。
     /// </summary>
-    private void CloseButton_Click(object sender, RoutedEventArgs e) => Close();
+    private static UIElement DemoBody()
+    {
+        var panel = new StackPanel();
+
+        panel.Children.Add(new TextBlock
+        {
+            Text = "功能窗口骨架，内容待后续任务填充",
+            Style = (Style)Application.Current.FindResource("FeatureWindowText"),
+            FontSize = 13,
+            LineHeight = 22,
+        });
+
+        var button = new Button
+        {
+            Content = "点我一下",
+            Width = 96,
+            Height = 30,
+            Margin = new Thickness(0, 14, 0, 0),
+            HorizontalAlignment = HorizontalAlignment.Left,
+            Style = (Style)Application.Current.FindResource("GhostBarButton"),
+        };
+        System.Windows.Automation.AutomationProperties.SetAutomationId(button, "Feature_DemoButton");
+        System.Windows.Automation.AutomationProperties.SetName(button, "点我一下");
+        button.Click += (_, _) => MessageBox.Show(
+            "这条链路是通的：卡片 → 窗口 → 按钮。",
+            "演示",
+            MessageBoxButton.OK,
+            MessageBoxImage.Information);
+
+        panel.Children.Add(button);
+        return panel;
+    }
+
+    /// <summary>
+    /// 设置窗：本任务唯一一项真设置。开关直接改管理器里的值并落盘，
+    /// 没有「保存」按钮——一个开关的窗再放个保存按钮，用户会怀疑它没保存。
+    /// </summary>
+    private UIElement SettingsBody()
+    {
+        var panel = new StackPanel();
+
+        panel.Children.Add(new TextBlock
+        {
+            Text = "窗口摆法",
+            Style = (Style)Application.Current.FindResource("FeatureWindowText"),
+            FontSize = 13,
+            FontWeight = FontWeights.SemiBold,
+        });
+
+        panel.Children.Add(new TextBlock
+        {
+            Text = "效率模式下，功能窗贴在启动器右侧；经典模式下各窗独立摆放。"
+                 + "在启动器底部切换，这里只放跟随开关。",
+            Style = (Style)Application.Current.FindResource("FeatureWindowText"),
+            FontSize = 11,
+            LineHeight = 19,
+            Margin = new Thickness(0, 6, 0, 0),
+            Foreground = new System.Windows.Media.SolidColorBrush(
+                System.Windows.Media.Color.FromRgb(0x8A, 0x8F, 0x99)),
+        });
+
+        var follow = new CheckBox
+        {
+            Content = "移动主窗时功能窗跟随",
+            IsChecked = _manager!.FollowLauncher,
+            Margin = new Thickness(0, 16, 0, 0),
+            FontSize = 12,
+            Foreground = new System.Windows.Media.SolidColorBrush(
+                System.Windows.Media.Color.FromRgb(0xE8, 0xED, 0xF4)),
+        };
+        System.Windows.Automation.AutomationProperties.SetAutomationId(follow, "Settings_FollowToggle");
+        System.Windows.Automation.AutomationProperties.SetName(follow, "移动主窗时功能窗跟随");
+        follow.Checked += (_, _) => _manager!.FollowLauncher = true;
+        follow.Unchecked += (_, _) => _manager!.FollowLauncher = false;
+
+        panel.Children.Add(follow);
+
+        panel.Children.Add(new TextBlock
+        {
+            Text = "关掉之后，拖动启动器不会再带动已经打开的窗口——和 QQ 一样，"
+                 + "长条与窗口只是视觉上挨着。",
+            Style = (Style)Application.Current.FindResource("FeatureWindowText"),
+            FontSize = 11,
+            LineHeight = 18,
+            Margin = new Thickness(0, 8, 0, 0),
+            Foreground = new System.Windows.Media.SolidColorBrush(
+                System.Windows.Media.Color.FromRgb(0x6E, 0x74, 0x7E)),
+        });
+
+        return panel;
+    }
+
+    /// <summary>
+    /// 关于窗：这里放完整版灵魂句，一字不改。
+    ///
+    /// <para>
+    /// 单行缩字号的逻辑跟着搬过来：关于窗比 M0 那个 880 宽的窗窄，
+    /// 22 号必然放不下，所以从 22 逐级降到 14 直到一行装得下。
+    /// </para>
+    /// </summary>
+    private static UIElement AboutBody()
+    {
+        var panel = new StackPanel();
+
+        var soul = new TextBlock
+        {
+            Text = SoulText.PluginEmpty,
+            Style = (Style)Application.Current.FindResource("FeatureWindowText"),
+            FontSize = 22,
+            LineHeight = 34,
+            TextWrapping = TextWrapping.Wrap,
+        };
+        System.Windows.Automation.AutomationProperties.SetAutomationId(soul, "About_SoulText");
+        // 刻意不写 SetName：UIA 的 Name 会优先取显式设的名字，
+        // 写了它就再也读不到文本本身，而测试要断言的正是那 31 个字。
+
+        soul.Loaded += (_, _) => FitToOneLine(soul, 22, 12);
+        panel.Children.Add(soul);
+
+        panel.Children.Add(new TextBlock
+        {
+            Text = "v2 / UI01 骨架。业务功能从 M1 开始，这一版只有窗口与卡片。",
+            Style = (Style)Application.Current.FindResource("FeatureWindowText"),
+            FontSize = 11,
+            LineHeight = 18,
+            Margin = new Thickness(0, 16, 0, 0),
+            Foreground = new System.Windows.Media.SolidColorBrush(
+                System.Windows.Media.Color.FromRgb(0x6E, 0x74, 0x7E)),
+        });
+
+        return panel;
+    }
+
+    private static void FitToOneLine(TextBlock target, double original, double min)
+    {
+        if (target.ActualWidth <= 0) return;
+
+        double fontSize = original;
+        while (fontSize > min && !Fits(target, fontSize))
+        {
+            fontSize -= 1;
+        }
+
+        target.FontSize = fontSize;
+    }
+
+    private static bool Fits(TextBlock target, double fontSize)
+    {
+        var probe = new TextBlock
+        {
+            Text = target.Text,
+            FontFamily = target.FontFamily,
+            FontSize = fontSize,
+            FontWeight = target.FontWeight,
+            TextWrapping = TextWrapping.NoWrap,
+        };
+        probe.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+        return probe.DesiredSize.Width <= target.ActualWidth + 0.5;
+    }
+
+    private void ModeEfficiency_Checked(object sender, RoutedEventArgs e)
+    {
+        if (_manager != null) _manager.Mode = LauncherMode.Efficiency;
+    }
+
+    private void ModeClassic_Checked(object sender, RoutedEventArgs e)
+    {
+        if (_manager != null) _manager.Mode = LauncherMode.Classic;
+    }
+
+    /// <summary>
+    /// 退出：先关掉所有功能窗，再关启动器。
+    ///
+    /// <para>
+    /// 顺序不能反。启动器是 <c>ShutdownMode</c> 的「最后一个窗口」，
+    /// 先关它会让消息循环在功能窗还开着的时候就停下来，那些窗变成
+    /// 没有消息泵的幽灵窗口——进程退不干净。
+    /// </para>
+    /// </summary>
+    private void ExitButton_Click(object sender, RoutedEventArgs e)
+    {
+        _manager?.CloseAll();
+        Close();
+    }
 }

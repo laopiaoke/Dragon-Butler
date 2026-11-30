@@ -3,14 +3,13 @@ using System.IO;
 using System.Threading;
 using DragonButler.Core;
 using FlaUI.Core.AutomationElements;
-using FlaUI.Core.Capturing;
 using FlaUI.UIA3;
 using Xunit;
 
 namespace DragonButler.App.UiTests;
 
 /// <summary>
-/// v2 / M0 的唯一一条 UI 测试：真启动 App，断言灵魂句，点关闭，断言进程退出。
+/// v2 / M0 的冒烟测试：真启动 App，断言灵魂句，退出，断言进程干净结束。
 ///
 /// 这不是「渲染截图」——它起的是真的 <c>DragonButler.App.exe</c>，
 /// 拿到的是真的 HWND，截图来自屏幕。无头渲染证明不了进程会退出，这条能。
@@ -22,7 +21,13 @@ namespace DragonButler.App.UiTests;
 /// 这里改成自己 <see cref="Process.Start(ProcessStartInfo)"/> + 等主窗句柄 +
 /// <c>UIA3Automation.FromHandle</c>，进程对象始终归测试所有。
 /// </para>
+/// <para>
+/// v2 / UI01 起，灵魂句搬到了「关于」窗里——启动器本身只剩身份条和三张卡。
+/// 所以这条测试要先点开那张卡，再在功能窗里找它。仍然断言全文一字不差，
+/// 只是它现在住的地方离主窗远了一扇窗。
+/// </para>
 /// </summary>
+[Collection(ShellCollection.Name)]
 public sealed class UiSmokeTests
 {
     /// <summary>
@@ -31,8 +36,14 @@ public sealed class UiSmokeTests
     /// </summary>
     private static readonly TimeSpan ExitTimeout = TimeSpan.FromSeconds(15);
 
+    /// <summary>
+    /// 启动器上用来关掉整个程序的那个按钮。
+    /// UI01 之前主窗自己有个「关闭」，现在主窗是长条，退出走它底部的退出项。
+    /// </summary>
+    private const string ExitButtonId = "Launcher_ExitButton";
+
     [Fact]
-    public void 真启动_显示灵魂句_点关闭_进程退出()
+    public void 真启动_显示灵魂句_点退出_进程退出()
     {
         string exe = LocateAppExe();
         string shotDir = LocateScreenshotDir();
@@ -47,8 +58,6 @@ public sealed class UiSmokeTests
         using Process process = Process.Start(psi)
             ?? throw new InvalidOperationException($"起不来：{exe}");
         using var automation = new UIA3Automation();
-        Window? window = null;
-
         try
         {
             // 1) 窗口真的出现了。等的是主窗句柄，不是「进程起来了」——
@@ -56,28 +65,23 @@ public sealed class UiSmokeTests
             nint handle = WaitForMainWindow(process, TimeSpan.FromSeconds(30));
             Assert.NotEqual(0, handle);
 
-            window = automation.FromHandle(handle).AsWindow();
-            Assert.NotNull(window);
-            Assert.False(window!.IsOffscreen, "主窗出现了但判定为不可见（IsOffscreen=true）");
+            Window window = automation.FromHandle(handle).AsWindow();
+            Assert.False(window.IsOffscreen, "主窗出现了但判定为不可见（IsOffscreen=true）");
 
-            // 2) 灵魂句全文一字不差
-            AutomationElement? soul = window.FindFirstDescendant(cf => cf.ByAutomationId("App_SoulText"));
-            Assert.NotNull(soul);
-            string actual = soul!.Name ?? string.Empty;
-            Assert.Equal(SoulText.PluginEmpty, actual);
+            // 2) 点开「关于」，灵魂句在那一扇窗里
+            Find(window, "Launcher_Card_About").AsButton().Invoke();
+            AutomationElement soul = Find(automation, process.Id, "关于", "About_SoulText");
+            Assert.Equal(SoulText.PluginEmpty, soul.Name);
 
             // 3) 真截图（带窗口镶边与任务栏）
             CaptureScreen(Path.Combine(shotDir, "m0-main.png"), handle);
 
-            // 4) 点关闭
-            AutomationElement? close = window.FindFirstDescendant(cf => cf.ByAutomationId("App_CloseButton"));
-            Assert.NotNull(close);
-            close!.AsButton().Invoke();
+            // 4) 从启动器退出
+            Find(window, ExitButtonId).AsButton().Invoke();
 
             // 5) 进程退出，且退出码为 0（不留后台壳、不靠 Kill）。
-            //    这一条同时覆盖「窗口消失」：窗口是进程唯一的窗，进程退了它必然没了。
             bool exited = WaitUntil(() => process.HasExited, ExitTimeout);
-            Assert.True(exited, $"点了关闭后进程 {process.Id} 仍在运行（超时 {ExitTimeout.TotalSeconds:F0} 秒）");
+            Assert.True(exited, $"点了退出后进程 {process.Id} 仍在运行（超时 {ExitTimeout.TotalSeconds:F0} 秒）");
             Assert.Equal(0, process.ExitCode);
 
             // 6) 进程没了，窗口句柄也就随之失效——再确认一次没有被谁兜住
@@ -87,18 +91,85 @@ public sealed class UiSmokeTests
         finally
         {
             // 断言失败时别把窗口留在屏幕上影响后续用例与截图
-            try
-            {
-                if (!process.HasExited)
-                {
-                    try { window?.Close(); } catch { /* 收尾用，失败无所谓 */ }
-                    if (!process.WaitForExit(3000)) process.Kill(entireProcessTree: true);
-                }
-            }
-            catch { /* 收尾用，失败无所谓 */ }
+            TryClose(process.Id, automation);
         }
     }
 
+    /// <summary>
+    /// 在一个窗口里按 AutomationId 找元素，最多等 6 秒。
+    /// 只查一次不够：WPF 的 UIA 树是懒构建的，刚 Show 出来时问它子元素常常是空的。
+    /// </summary>
+    private static AutomationElement Find(Window window, string automationId)
+    {
+        AutomationElement? found = null;
+        WaitUntil(
+            () =>
+            {
+                found = window.FindFirstDescendant(cf => cf.ByAutomationId(automationId));
+                return found is not null;
+            },
+            TimeSpan.FromSeconds(6));
+
+        Assert.True(found is not null, $"{window.Title} 里找不到 {automationId}");
+        return found!;
+    }
+
+    /// <summary>
+    /// 在这个 App 进程的顶层窗里，按窗口标题找到某一扇，再在它里面按 AutomationId 找元素。
+    /// 功能窗是后开的，所以要等它出现、等它的树建好。
+    /// </summary>
+    private static AutomationElement Find(UIA3Automation automation, int processId, string title, string automationId)
+    {
+        Window? window = null;
+        bool appeared = WaitUntil(
+            () =>
+            {
+                foreach (AutomationElement child in automation.GetDesktop().FindAllChildren())
+                {
+                    if (child.Properties.ProcessId.ValueOrDefault != processId) continue;
+                    if (child.Name != title) continue;
+                    window = child.AsWindow();
+                    return true;
+                }
+
+                return false;
+            },
+            TimeSpan.FromSeconds(10));
+
+        Assert.True(appeared && window is not null, $"没等到「{title}」这扇窗");
+        return Find(window!, automationId);
+    }
+
+    /// <summary>
+    /// 断言失败时收拾现场：先按正常路径点退出，退不掉再杀。
+    /// 留在屏幕上的窗口会让下一条用例拿错前台窗。
+    /// </summary>
+    private static void TryClose(int processId, UIA3Automation automation)
+    {
+        try
+        {
+            if (Process.GetProcessById(processId) is not { } process) return;
+
+            foreach (AutomationElement child in automation.GetDesktop().FindAllChildren())
+            {
+                if (child.Properties.ProcessId.ValueOrDefault != processId) continue;
+                if (child.Name != "一条龙管家") continue;
+
+                AutomationElement? exit = child.FindFirstDescendant(cf => cf.ByAutomationId(ExitButtonId));
+                exit?.AsButton().Invoke();
+                break;
+            }
+
+            if (!process.WaitForExit(3000)) process.Kill(entireProcessTree: true);
+        }
+        catch (ArgumentException)
+        {
+            // 进程已经没了，这正是我们想要的
+        }
+        catch (InvalidOperationException)
+        {
+        }
+    }
     /// <summary>
     /// 等主窗句柄出现。<c>MainWindowHandle</c> 是缓存值，必须 <c>Refresh()</c>
     /// 才会更新，否则会一直读到 0。
