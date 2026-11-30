@@ -148,26 +148,59 @@ public sealed class UiSmokeTests
     private static string LocateScreenshotDir() =>
         Path.Combine(Path.GetTempPath(), "dragon-butler-v2");
 
+    /// <summary>
+    /// 拍一张真实桌面：窗口镶边、桌面、任务栏全在画面里。
+    ///
+    /// <para>
+    /// 关键在于先把自己切成 PerMonitorV2。<c>dotnet test</c> 的宿主进程默认是
+    /// DPI UNAWARE，系统会把屏幕尺寸按缩放比虚拟化：125% 下报 1536×864，
+    /// 按这个尺寸去 CopyFromScreen，底部那 60 个物理像素（任务栏所在）
+    /// 正好被裁在画面外。M0 第一版就是这样，还误判成「任务栏被合成层挡住」。
+    /// 切成 PerMonitorV2 之后拿到的是真实物理尺寸 1920×1080，任务栏自然就在里面。
+    /// </para>
+    ///
+    /// <para>
+    /// 这里<b>不</b>再去最小化其它窗口：那会把用户的桌面搅一遍，而且
+    /// 拍出来的「干净桌面」反而不像真实运行态。App 窗口提到前面就够了。
+    /// </para>
+    /// </summary>
     private static void CaptureScreen(string path, nint appWindow)
     {
-        // 本机的工作窗口（浏览器、编辑器）铺满整个工作区，任务栏被压在下面；
-        // 只把任务栏置顶没用——实测 SetWindowPos(HWND_TOPMOST) 之后截图里
-        // 仍然看不到它（DWM 合成顺序不吃这个）。所以换个更直接的办法：
-        //   1. 把 App 窗口提到前面（证据主体）
-        //   2. 暂时最小化其它可见顶层窗口，让桌面和任务栏露出来
-        //   3. 拍完按原顺序还原，并把焦点还给之前那个窗口
-        // 这是「自己操控电脑」的那一步，不是伪造：最小化前后都是真实桌面。
-        nint tray = FindWindow("Shell_TrayWnd", null);
-        nint previousForeground = GetForegroundWindow();
-        List<nint> minimized = MinimizeOtherWindows(appWindow, tray);
-
-        SetForegroundWindow(appWindow);
-        Thread.Sleep(600);
-
         try
         {
-            using var image = Capture.Screen();
-            image.ToFile(path);
+            // DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2 = -4。
+            // 进程级设置，一次不成功后面每张图都会裁错，所以放在 try 外层也不行——
+            // 但失败不该让行为断言红，记一行日志继续。
+            if (!SetProcessDpiAwarenessContext(new nint(-4)))
+            {
+                Console.WriteLine("[M0] 切 PerMonitorV2 失败，截图可能按虚拟化尺寸裁剪");
+            }
+
+            nint previousForeground = GetForegroundWindow();
+            SetForegroundWindow(appWindow);
+            Thread.Sleep(500);
+
+            int w = PhysicalWidth();
+            int h = PhysicalHeight();
+            if (w <= 0 || h <= 0)
+            {
+                Console.WriteLine($"[M0] 量不到物理分辨率（{w}×{h}），跳过截图");
+                return;
+            }
+
+            using var bmp = new System.Drawing.Bitmap(w, h);
+            using (var g = System.Drawing.Graphics.FromImage(bmp))
+            {
+                g.CopyFromScreen(0, 0, 0, 0, new System.Drawing.Size(w, h));
+            }
+            bmp.Save(path, System.Drawing.Imaging.ImageFormat.Png);
+            Console.WriteLine($"[M0] 截图 {w}×{h} → {path}");
+
+            if (previousForeground != 0 && previousForeground != appWindow)
+            {
+                // 把焦点还回去，别因为跑测试抢走用户正在用的窗口
+                try { SetForegroundWindow(previousForeground); } catch { /* 收尾用 */ }
+            }
         }
         catch (Exception ex)
         {
@@ -175,90 +208,37 @@ public sealed class UiSmokeTests
             // 但要在测试输出里留下痕迹，免得「没图」被当成「没跑」。
             Console.WriteLine($"[M0] 截图失败（不影响行为断言）：{ex.GetType().Name}: {ex.Message}");
         }
-        finally
-        {
-            RestoreWindows(minimized);
-            if (previousForeground != 0 && previousForeground != appWindow)
-            {
-                // 把焦点还回去，别因为跑测试抢走用户正在用的窗口
-                try { SetForegroundWindow(previousForeground); } catch { /* 收尾用 */ }
-            }
-        }
     }
 
-    /// <summary>
-    /// 最小化除 App 与任务栏之外的可见顶层窗口。返回被最小化的句柄列表，
-    /// 还原时按相反顺序处理。
-    /// </summary>
-    private static List<nint> MinimizeOtherWindows(nint appWindow, nint tray)
+    /// <summary>屏幕物理宽度。走 <c>DESKTOPHORZRES</c>，不受进程 DPI 感知影响。</summary>
+    private static int PhysicalWidth() => DeviceCap(Desktophorzres);
+
+    /// <summary>屏幕物理高度（<c>DESKTOPVERTRES</c>）。</summary>
+    private static int PhysicalHeight() => DeviceCap(Desktopvertres);
+
+    private static int DeviceCap(int index)
     {
-        var result = new List<nint>();
-        var self = Environment.ProcessId;
-
-        EnumWindows((h, _) =>
-        {
-            if (h == appWindow || h == tray) return true;
-            if (!IsWindowVisible(h)) return true;
-            if (GetWindow(h, GwOwner) != 0) return true;          // 跳过有 owner 的弹窗
-            if (GetWindowTextLength(h) == 0) return true;          // 跳过无标题的壳
-            GetWindowThreadProcessId(h, out uint pid);
-            if (pid == self) return true;
-
-            long style = GetWindowLongPtr(h, GwlStyle);
-            const long WsMinimizeBox = 0x00020000L;
-            if ((style & WsMinimizeBox) == 0) return true;         // 不可最小化的窗口就别动
-
-            if (ShowWindow(h, SwMinimize)) result.Add(h);
-            return true;
-        }, nint.Zero);
-
-        return result;
+        nint dc = GetDC(0);
+        if (dc == 0) return 0;
+        try { return GetDeviceCaps(dc, index); }
+        finally { ReleaseDC(0, dc); }
     }
 
-    private static void RestoreWindows(List<nint> handles)
-    {
-        for (int i = handles.Count - 1; i >= 0; i--)
-        {
-            try { ShowWindow(handles[i], SwRestore); } catch { /* 收尾用 */ }
-        }
-    }
-
-    private const int GwOwner = 4;
-    private const int GwlStyle = -16;
-    private const int SwMinimize = 6;
-    private const int SwRestore = 9;
-    private const uint SwpNoSize = 0x0001;
-    private const uint SwpNoMove = 0x0002;
-    private const uint SwpNoActivate = 0x0010;
-
-    private delegate bool EnumWindowsProc(nint hWnd, nint lParam);
-
-    [System.Runtime.InteropServices.DllImport("user32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
-    private static extern nint FindWindow(string? lpClassName, string? lpWindowName);
+    private const int Desktophorzres = 118;
+    private const int Desktopvertres = 117;
 
     [System.Runtime.InteropServices.DllImport("user32.dll")]
     [return: System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.Bool)]
-    private static extern bool EnumWindows(EnumWindowsProc lpEnumFunc, nint lParam);
+    private static extern bool SetProcessDpiAwarenessContext(nint value);
+
+    [System.Runtime.InteropServices.DllImport("gdi32.dll")]
+    private static extern int GetDeviceCaps(nint hdc, int index);
 
     [System.Runtime.InteropServices.DllImport("user32.dll")]
-    [return: System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.Bool)]
-    private static extern bool IsWindowVisible(nint hWnd);
+    private static extern nint GetDC(nint hWnd);
 
     [System.Runtime.InteropServices.DllImport("user32.dll")]
-    private static extern nint GetWindow(nint hWnd, int uCmd);
-
-    [System.Runtime.InteropServices.DllImport("user32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
-    private static extern int GetWindowTextLength(nint hWnd);
-
-    [System.Runtime.InteropServices.DllImport("user32.dll")]
-    private static extern uint GetWindowThreadProcessId(nint hWnd, out uint lpdwProcessId);
-
-    [System.Runtime.InteropServices.DllImport("user32.dll")]
-    private static extern nint GetWindowLongPtr(nint hWnd, int nIndex);
-
-    [System.Runtime.InteropServices.DllImport("user32.dll")]
-    [return: System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.Bool)]
-    private static extern bool ShowWindow(nint hWnd, int nCmdShow);
+    private static extern int ReleaseDC(nint hWnd, nint hDC);
 
     [System.Runtime.InteropServices.DllImport("user32.dll")]
     private static extern nint GetForegroundWindow();
@@ -266,6 +246,10 @@ public sealed class UiSmokeTests
     [System.Runtime.InteropServices.DllImport("user32.dll")]
     [return: System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.Bool)]
     private static extern bool SetForegroundWindow(nint hWnd);
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    [return: System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.Bool)]
+    private static extern bool IsWindowVisible(nint hWnd);
 
     /// <summary>
     /// 句柄还有效 = <c>IsWindow</c> 返回非 0 且窗口仍然可见。
