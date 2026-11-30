@@ -204,7 +204,14 @@ jobs:
   release:
     name: 打包与发布
     needs: verify
-    if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+    # 只在「要发的东西」上打包：tag（发 Release）与 main（验证打包链没坏）。
+    # 分支 / PR 一律不进来——artifact 名里拼接 github.ref_name，分支名带 `/` 时
+    # actions/upload-artifact 会直接报 "The artifact name is not valid"，
+    # 那种红与代码无关，只会让人误判成构建失败。
+    # 连 workflow_dispatch 也不放行：手动在分支上跑一次，同样会踩这个坑。
+    if: >-
+      startsWith(github.ref, 'refs/tags/v')
+      || github.ref == 'refs/heads/main'
     runs-on: windows-latest
     timeout-minutes: 45
     permissions:
