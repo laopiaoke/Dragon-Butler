@@ -1,3 +1,17 @@
+## v1.47.1 分支开发与合并前闸门
+
+### 变更
+
+- 新增 `scripts/verify.ps1`：一条命令验五件事——主工程 0 警告 0 错误、探针与替身编译、功能断言（`-Quick` 只跑 CI 点名的 22 组）、单文件 ≤ 20 KB、收起态首屏三块都在。退出码 0 才允许合进 `main`。
+- 新增 `.githooks/pre-commit`：`main` 上的提交直接被拒，提示改走分支。合并产生的提交放行（判据是 `.git/MERGE_HEAD` 存在）。
+- 新增 `.githooks/pre-push`：推 `main` 前自动跑 `verify.ps1 -Quick`，不绿就不让推。
+- `.gitattributes` 固定 `.githooks/**` 与 `*.sh` 为 LF：CRLF 落地的钩子只会在别人 clone 之后才报 `$'\r': not found`。
+- `AGENTS.md` 增加「分支」「随时能完整撤回」两节：改动一律先开分支，合并走 `--no-ff` 以便整批 revert，已推的提交不改写历史。
+
+### 说明
+
+- 钩子不随仓库走：新 clone 要跑一次 `git config core.hooksPath .githooks`。
+- 只改文档时可以用 `DRAGON_SKIP_VERIFY=1 git push` 跳过闸门，事后补跑一次。
 ## v1.47 主页只回答一件事，插件页先告诉你「能装什么」再让你动手
 
 这一版动的是三处「本来该问一件事，却在问两件事」的地方。
