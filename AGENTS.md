@@ -77,6 +77,32 @@ $exe = "tests\CoordinatorProbe\bin\Release\net8.0-windows\CoordinatorProbe.exe"
 - `ui` 组出截图到 `%TEMP%\dragon-ui`：`ui rows` 带硬闸门（首屏摘要/一键开跑/添加行三块必须在视口内，超了退出码非零）；`ui all` 出全部图
 - 探针不可达的私有逻辑，抽成 `public static` 纯函数再断言（`WebhookHub.ValidatePortText` 是范式），别为过探针放宽封装
 
+## 分支：main 只放验过的，改动一律先开分支
+
+主线 `main` = 「现在这一版能跑」。**不在 `main` 上直接改、直接提交**。
+
+```powershell
+git switch -c feat/这次改的东西        # 或 fix/ chore/ docs/
+# … 改 …
+.\scripts\verify.ps1                  # 全套；赶时间 -Quick；没桌面 -SkipUi
+git add -A; git commit -m "…"
+git switch main; git merge --no-ff feat/这次改的东西
+git push origin main
+```
+
+- `scripts/verify.ps1` 一条命令验五件事：主工程 0 警告 0 错误 / 探针与替身编译 / 功能断言（`-Quick` 只跑 CI 点名的 22 组）/ 文件大小闸门 / 收起态零滚动。**退出码是 0 才允许合进 main。**
+- 闸门由 `.githooks/pre-commit`（拦 `main` 上的提交）和 `.githooks/pre-push`（推 `main` 前跑 `verify.ps1 -Quick`）兜着。**换了新 clone 要跑一次 `git config core.hooksPath .githooks`**，这一步不随仓库走。
+- `pre-commit` 放行 `git merge` 产生的合并提交（判据是 `.git/MERGE_HEAD` 存在）——那一步本来就在兑现「验过才合」。除此之外 `main` 上任何提交都会被拒。
+- 确实只是文档改动时：`DRAGON_SKIP_VERIFY=1 git push`，事后补跑一次。别用它推代码。
+- `.githooks/**` 在 `.gitattributes` 里固定成 `eol=lf`。CRLF 落地的钩子只会在别人 clone 之后才炸（`$'\r': not found`），本机完全看不出来。
+
+### 随时能完整撤回
+
+- 每版都打 annotated tag（`git tag -a vX.Y -m "…"`）并推上去，tag 就是「那一版原样」的存档点；发版产物另有 Release 二进制作对照。
+- 合并一律 `--no-ff`：分支在历史里留一个合并点，`git revert -m 1 <合并提交>` 能整批撤掉，不用逐条挑。
+- 已经推上去的东西不改写历史（不 `rebase`、不 `commit --amend` 已推的提交）。要撤就往前加一个 revert 提交。
+- 动手之前想清「这一版最坏要退回哪」：改的是行为 → 退回上一个 tag；只是 UI 微调 → `git switch -c` 之前的那个提交。
+
 ## 发版：五步，一步都别省
 
 1. `Dragon Butler/Dragon Butler.csproj` 三处版本号（`<Version>` / `<FileVersion>` / `<AssemblyVersion>`）

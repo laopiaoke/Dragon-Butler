@@ -1,0 +1,62 @@
+#!/bin/sh
+# Dragon Butler · 推送前闸门
+#
+# 推 main 之前必须验过。验什么、怎么验，全在 scripts/verify.ps1 里。
+# 分支上随便推（那是存档，不是交付）；只有 main 要过闸。
+#
+# 想快一点：DRAGON_SKIP_VERIFY=1 git push    —— 只用在「只改文档」这种明显无风险的时候，
+#                                              并且事后补跑一次。
+
+remote="$1"
+url="$2"
+
+while read local_ref local_sha remote_ref remote_sha; do
+  # 只拦 main；删远端分支（local_sha 全 0）不拦。
+  case "$remote_ref" in
+    refs/heads/main) ;;
+    *) continue ;;
+  esac
+
+  if [ "$local_sha" = "0000000000000000000000000000000000000000" ]; then
+    continue
+  fi
+
+  if [ "$DRAGON_SKIP_VERIFY" = "1" ]; then
+    echo "" >&2
+    echo "⚠ DRAGON_SKIP_VERIFY=1：跳过闸门推 main。这一次是你自己担的。" >&2
+    echo "" >&2
+    break
+  fi
+
+  echo "" >&2
+  echo "== 推 main 前跑闸门（scripts/verify.ps1 -Quick）==" >&2
+  # 切到仓库根：钩子运行时 cwd 不保证在这里。
+  root=$(git rev-parse --show-toplevel)
+  if command -v pwsh >/dev/null 2>&1; then
+    ( cd "$root" && pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/verify.ps1 -Quick )
+  elif command -v powershell >/dev/null 2>&1; then
+    ( cd "$root" && powershell -NoProfile -ExecutionPolicy Bypass -File scripts/verify.ps1 -Quick )
+  else
+    echo "✗ 找不到 pwsh 或 powershell，闸门跑不了。" >&2
+    echo "  在装了 PowerShell 的机器上验过再推，或者临时 DRAGON_SKIP_VERIFY=1 自己担。" >&2
+    exit 1
+  fi
+
+  if [ $? -ne 0 ]; then
+    echo "" >&2
+    echo "✗ 闸门没过，不推 main。" >&2
+    echo "  先修，再 git push；确实只是文档改动可以 DRAGON_SKIP_VERIFY=1 git push。" >&2
+    echo "" >&2
+    exit 1
+  fi
+
+  echo "== 闸门通过 ==" >&2
+  echo "" >&2
+done
+
+# LFS 自己的钩子还得跑，不然大文件推不上去。
+if command -v git-lfs >/dev/null 2>&1; then
+  git lfs pre-push "$@"
+fi
+
+exit 0
