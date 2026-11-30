@@ -9,7 +9,7 @@ using Xunit;
 namespace DragonButler.App.UiTests;
 
 /// <summary>
-/// v2 / M0 的冒烟测试：真启动 App，断言灵魂句，退出，断言进程干净结束。
+/// v2 冒烟测试：真启动 App，点开「关于」看说明文字与版本号，退出，断言进程干净结束。
 ///
 /// 这不是「渲染截图」——它起的是真的 <c>DragonButler.App.exe</c>，
 /// 拿到的是真的 HWND，截图来自屏幕。无头渲染证明不了进程会退出，这条能。
@@ -22,10 +22,11 @@ namespace DragonButler.App.UiTests;
 /// <c>UIA3Automation.FromHandle</c>，进程对象始终归测试所有。
 /// </para>
 /// <para>
-/// v2 / UI01 起，灵魂句搬到了「关于」窗里——启动器本身只剩身份条和三张卡。
-/// 所以这条测试要先点开那张卡，再在功能窗里找它。仍然断言全文一字不差，
-/// 只是它现在住的地方离主窗远了一扇窗。
+/// v2 / UI01 起，启动器只负责开窗，说明文字住在「关于」窗里；
+/// v2 / UI01b 起那段文字改成「功能说明 + 当前状态 + 版本号」，不再是标语，
+/// 所以断言认的是控件在不在、版本号格式对不对，不绑具体措辞。
 /// </para>
+/// </summary>
 /// </summary>
 [Collection(ShellCollection.Name)]
 public sealed class UiSmokeTests
@@ -43,7 +44,7 @@ public sealed class UiSmokeTests
     private const string ExitButtonId = "Launcher_ExitButton";
 
     [Fact]
-    public void 真启动_显示灵魂句_点退出_进程退出()
+    public void 真启动_点开关于_看到说明与版本_退出后进程结束()
     {
         string exe = LocateAppExe();
         string shotDir = LocateScreenshotDir();
@@ -68,10 +69,16 @@ public sealed class UiSmokeTests
             Window window = automation.FromHandle(handle).AsWindow();
             Assert.False(window.IsOffscreen, "主窗出现了但判定为不可见（IsOffscreen=true）");
 
-            // 2) 点开「关于」，灵魂句在那一扇窗里
+            // 2) 点开「关于」，说明文字与版本号在那一扇窗里
             Find(window, "Launcher_Card_About").AsButton().Invoke();
-            AutomationElement soul = Find(automation, process.Id, "关于", "About_SoulText");
-            Assert.Equal(SoulText.PluginEmpty, soul.Name);
+
+            // v2 / UI01b：关于页改成「功能说明 + 当前状态 + 版本号」，不再是一句标语。
+            // 断言只认「这两样都在」，不绑具体措辞——文案会随版本改，控件在不在不会。
+            AutomationElement state = Find(automation, process.Id, "关于", "About_StateText");
+            Assert.False(string.IsNullOrWhiteSpace(state.Name), "关于页的当前状态那一行是空的");
+
+            AutomationElement ver = Find(automation, process.Id, "关于", "About_VersionText");
+            Assert.Matches(@"^v\d+\.\d+", ver.Name);
 
             // 3) 真截图（带窗口镶边与任务栏）
             CaptureScreen(Path.Combine(shotDir, "m0-main.png"), handle);
