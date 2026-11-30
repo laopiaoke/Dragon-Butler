@@ -1,0 +1,30 @@
+#!/bin/sh
+# Dragon Butler · 提交前闸门
+#
+# 规矩：main 是「已经验过、能跑」的那一版。改东西开分支，验过再合。
+#
+# 启用（每个 clone 各做一次，这一步不随仓库走）：
+#   git config core.hooksPath .githooks
+#
+# 一般不用 --no-verify 绕。真绕了，等于这一版没验过就进了历史。
+
+branch=$(git rev-parse --abbrev-ref HEAD)
+if [ "$branch" = "main" ]; then
+  echo "" >&2
+  echo "✗ 拒绝直接在 main 上提交。" >&2
+  echo "" >&2
+  echo "  这个仓库的规矩是：开分支改 → scripts/verify.ps1 全绿 → 合回 main。" >&2
+  echo "    git switch -c feat/这次改的东西" >&2
+  echo "" >&2
+  echo "  已经有改动、还没提交时才要这么救：" >&2
+  echo "    git switch -c feat/这次改的东西   # 改动会跟着走" >&2
+  echo "" >&2
+  exit 1
+fi
+
+# LFS 自己的钩子还得跑，不然大文件不进对象库。
+if command -v git-lfs >/dev/null 2>&1; then
+  git lfs pre-commit "$@"
+fi
+
+exit 0

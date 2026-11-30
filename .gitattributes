@@ -34,3 +34,8 @@ docs/archive/screenshots/palette_v112.png  -filter -diff -merge -text
 *.json      text
 *.manifest  text
 *.config    text
+
+# git 钩子是给 /bin/sh 跑的。CRLF 落地会让它报 "$'\r': not found"，
+# 而这种失败只在别人 clone 之后才出现，本机看不出来。
+.githooks/** text eol=lf
+*.sh         text eol=lf
