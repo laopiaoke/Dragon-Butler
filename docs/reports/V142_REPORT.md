@@ -36,7 +36,7 @@
 | `Dragon Butler/MainWindow.xaml` | 3186 → 3138 行 | 标题行右侧换「已配 N 个」；提示行换 §4 那行；「配置」大按钮 → `ToolRowHost`；底部动作区按 §4 重排；新增 `TbQueueCount` / `TbTonightSummary`；主页底部留白 22 → 78 |
 | `Dragon Butler/MainWindow.xaml.cs` | 8380 → 9073 行 | 新增工具行渲染全套（约 470 行）；`RenderQueue` 改走 `SyncToolRows`；删除「配置」按钮、五个视图入口、`RevealQueueFromOutside`；右键菜单扩到九项；新增 `RemoveFromList` / `MoveToolRow` / `TonightGroups` / `TonightMinutes` / `RefreshTonightSummary` / `RefreshQueueCount` |
 | `Dragon Butler/App.xaml` | 3 → 72 行 | 应用级 `ContextMenu` / `MenuItem` 模板，去掉图标列（M8-6） |
-| `docs/VOICE.md` | 123 → 137 行 | 新增「标杆句（v1.42 新增，非灵魂句）」一节 |
+| `docs/VOICE.md` | 123 → 137 行 | 新增「标杆句（v1.42 新增，非定稿文案）」一节 |
 | `docs/PATTERNS.md` | 86 → 122 行 | 新增第 5 条「删除管理界面：先列能力迁移清单，再删」 |
 | `docs/使用说明.txt` | 305 → 286 行 | 删掉四个视图的说明段与重复的日报段；改写任务清单卡、双击/右键、添加工具、配置组、FAQ |
 | `README.md` | 306 行 | 工具卡措辞改工具行；两处 FAQ 换成 v1.42 的说法 |
@@ -125,7 +125,7 @@
 | ⑤ | 展开勾选 → 今晚摘要实时变化；无耗时数据不显示 `约 X 分钟` | **通过** | `Persist()` 里 `Renumber()` + `RefreshTonightSummary()`；`TonightMinutes` 里「任何一个组没样本就整体返回 null」 |
 | ⑥ | 卡片结构与 §4 图一致、无重复说明文案 | **通过** | 顺序为 提示行 → 工具行 → 展开区 → 添加行 → 跑完后/收拾一下同行 → 一键开跑 → 今晚摘要；`TbGridHint` 只保留一行 |
 | ⑦ | 所有菜单/下拉左侧无空白占位 | **通过** | `App.xaml` 应用级 `MenuItem` 模板不含 Icon 列；探针 `菜单/模板里不画图标列` 通过 |
-| ⑧ | VOICE / PATTERNS / SOUL 三文档已同步 | **通过** | VOICE 增标杆句、PATTERNS 增第 5 条；SOUL 未改（六句灵魂句一字未动，逐条 `Contains` 复检全 True） |
+| ⑧ | VOICE / PATTERNS / SOUL 三文档已同步 | **通过** | VOICE 增标杆句、PATTERNS 增第 5 条；SOUL 未改（六句定稿文案一字未动，逐条 `Contains` 复检全 True） |
 | ⑨ | 编译 0 警告 0 错误、探针全量通过 | **通过** | 主工程与探针均 0/0；22 组逐组 `fails=0 exit=0` |
 | ⑩ | 截图核验四项 | **通过** | `tasklist_collapsed_v142.png` / `tasklist_expanded_v142.png` / `tasklist_add_v142.png` / `removedialog_v142.png` |
 

@@ -20,9 +20,9 @@
 
 | 文件 | 行数 | 内容 |
 | --- | --- | --- |
-| `docs/VOICE.md` | 88 | 六句灵魂句逐字表 + 六条语气规则 + **每句 3 个反例** + 自查清单 |
+| `docs/VOICE.md` | 88 | 六句定稿文案逐字表 + 六条语气规则 + **每句 3 个反例** + 自查清单 |
 | `docs/PATTERNS.md` | 45 | 四条交互模式，写成可勾选 checklist，每条带现存范例 |
-| `docs/SOUL.md` | 31 | 声明灵魂句禁改，定义「迁移（允许）/ 改写（禁止）」，逐句解释背后决策 |
+| `docs/SOUL.md` | 31 | 声明定稿文案禁改，定义「迁移（允许）/ 改写（禁止）」，逐句解释背后决策 |
 
 ### 修改
 
@@ -115,7 +115,7 @@
 
 | 验收项 | 结果 | 依据 |
 | --- | --- | --- |
-| 六条灵魂句原样存在 | ✅ | 全库 `.cs`/`.xaml` 逐句 `Contains` 校验，六句全 True；`docs/VOICE.md` 同样逐字校验 |
+| 六条定稿文案原样存在 | ✅ | 全库 `.cs`/`.xaml` 逐句 `Contains` 校验，六句全 True；`docs/VOICE.md` 同样逐字校验 |
 | 向导 5 步，第 3 步时间与主页定时卡一致 | ✅ | 两者都读写 `ScheduleHour/ScheduleMinute`（同一份存储，无第二份）；`wizard_3.png` 与主页卡均显示 08:00 |
 | 全新安装首屏无「昨晚没跑」/告警/历史文案，且有引导卡 | ✅ | `OnboardingCompleted=false` 时抑制 `Recap`（`RefreshHomeRecap`）、`trouble`（`RefreshHomeHero`）、状态栏「· 近期有告警」（`RefreshShield`）；同时显示首访引导卡 |
 | 第 2 步多数情况零操作 | ✅ | 进第 2 步自动调 `AutoFind()`，命中即填入 + ✓ + 「已自动找到…可直接下一步」 |

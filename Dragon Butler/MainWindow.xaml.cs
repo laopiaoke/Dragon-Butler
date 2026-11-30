@@ -8809,7 +8809,7 @@ public partial class MainWindow : Window
 
             if (found.Count == 0)
             {
-                // v1.47 / M11-2：这句话是灵魂句，字节级不许动。
+                // v1.47 / M11-2：这句话是定稿文案，字节级不许动。
                 PluginsHost.Children.Add(new TextBlock
                 {
                     Text = "现在一个插件都没有。这不影响任何功能——管家自己就能跑完一套。",

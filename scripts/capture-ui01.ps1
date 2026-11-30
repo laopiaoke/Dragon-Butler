@@ -86,6 +86,23 @@ public static class Ui01Native {
         return list;
     }
 
+    /// <summary>
+    /// 数某个进程的可见顶层窗。效率模式跳转时标题会换，
+    /// 按标题数会把同一扇窗数成两扇，所以按进程数。
+    /// </summary>
+    public static int TopLevelCount(uint pid) {
+        int count = 0;
+        EnumWindows((h, _) => {
+            uint p; GetWindowThreadProcessId(h, out p);
+            if (p != pid || !IsWindowVisible(h)) return true;
+            if (GetWindow(h, GwOwner) != IntPtr.Zero) return true;
+            if ((GetWindowLong(h, GwlStyle) & WsMinimizeBox) == 0) return true;
+            if (Title(h).Length == 0) return true;
+            count++;
+            return true;
+        }, IntPtr.Zero);
+        return count;
+    }
     public static int PhysicalWidth() {
         IntPtr dc = GetDC(IntPtr.Zero);
         try { return GetDeviceCaps(dc, Desktophorzres); } finally { ReleaseDC(IntPtr.Zero, dc); }
@@ -244,6 +261,10 @@ function Hide-Others([uint32]$keep) {
     Start-Sleep -Milliseconds 400
 }
 
+function Count-Windows([uint32]$appPid) {
+    # 按进程数顶层窗，不按标题——效率模式跳转时标题会换。
+    return [Ui01Native]::TopLevelCount($appPid)
+}
 function Restore-Others {
     foreach ($h in $minimized) { $null = [Ui01Native]::ShowWindow($h, [Ui01Native]::SwRestore) }
     $minimized.Clear()
@@ -252,26 +273,56 @@ function Restore-Others {
 $results = @()
 
 try {
-    # ---- 1) 效率模式：启动器 + 演示 + 设置 三扇并排 ----
-    Write-Output '1) 效率模式三扇并排'
+    # ---- 1) 效率模式：点第一张卡，出现唯一一扇停泊窗 ----
+    Write-Output '1) 效率模式第一张卡'
     $shell = Start-App 'Efficiency' $true
     Hide-Others ([uint32]$shell.Process.Id)
     Bring-Front $shell.Handle
     Invoke-Element $shell.Root 'Launcher_Card_Demo'
-    $null = Find-Window $shell.Process '演示'
-    Invoke-Element $shell.Root 'Launcher_Card_Settings'
-    $null = Find-Window $shell.Process '设置'
-    Start-Sleep -Milliseconds 700
+    $demoWin = Find-Window $shell.Process '演示'
+    if (-not $demoWin) { throw '演示窗没出现' }
+    Start-Sleep -Milliseconds 800
+    $count1 = Count-Windows $shell.Process.Id
+    Write-Output "    windows=$count1"
     Bring-Front $shell.Handle
-    $results += Shot 'ui01-1-efficiency.png'
+    $results += Shot 'ui01b-1-eff-demo.png'
 
-    # ---- 2) 接缝放大：只裁启动器右边缘那一竖条 ----
-    Write-Output '2) 接缝放大'
+    # ---- 2) 同一扇窗里跳到第二张卡：窗口数不变、位置尺寸不变 ----
+    Write-Output '2) 同一扇窗跳转到设置'
+    $beforeRect = $demoWin.Current.BoundingRectangle
+    Invoke-Element $shell.Root 'Launcher_Card_Settings'
+    $setWin = Find-Window $shell.Process '设置'
+    if (-not $setWin) { throw '设置窗没出现（跳转失败）' }
+    Start-Sleep -Milliseconds 800
+    $count2 = Count-Windows $shell.Process.Id
+    $afterRect = $setWin.Current.BoundingRectangle
+    $dx = [math]::Abs($afterRect.Left - $beforeRect.Left)
+    $dy = [math]::Abs($afterRect.Top - $beforeRect.Top)
+    $dw = [math]::Abs($afterRect.Width - $beforeRect.Width)
+    $dh = [math]::Abs($afterRect.Height - $beforeRect.Height)
+    Write-Output ("    windows={0} (was {1})  move=({2:F0},{3:F0}) size=({4:F0},{5:F0})" -f $count2, $count1, $dx, $dy, $dw, $dh)
+    $stillDemo = Find-Window $shell.Process '演示'
+    Write-Output ("    旧窗还在? {0}" -f [bool]$stillDemo)
+    Bring-Front $shell.Handle
+    $results += Shot 'ui01b-2-eff-settings.png'
+
+    # ---- 3) 第三张卡仍然只有一扇 ----
+    Write-Output '3) 第三张卡，窗口数仍是一扇'
+    Invoke-Element $shell.Root 'Launcher_Card_About'
+    $aboutWin = Find-Window $shell.Process '关于'
+    if (-not $aboutWin) { throw '关于窗没出现（跳转失败）' }
+    Start-Sleep -Milliseconds 800
+    $count3 = Count-Windows $shell.Process.Id
+    Write-Output "    windows=$count3"
+    Bring-Front $shell.Handle
+    $results += Shot 'ui01b-3-eff-about.png'
+
+    # ---- 4) 接缝放大：只裁启动器右边缘那一竖条 ----
+    Write-Output '4) 接缝放大'
     $shot = $results[-1]
     $launcherRect = $shell.Root.Current.BoundingRectangle
     $scale = [Ui01Native]::PhysicalWidth() / 1920.0
-    $x = [int](($launcherRect.Right - 40) * ($scale / $scale))
-    $src = [System.Drawing.Image]::FromFile($shot)
+    $srcImg = [System.Drawing.Image]::FromFile($shot)
     try {
         $crop = New-Object System.Drawing.Rectangle(
             [int]($launcherRect.Right * $scale - 60), [int]($launcherRect.Top * $scale + 100), 120, 220)
@@ -280,7 +331,7 @@ try {
         $piece = New-Object System.Drawing.Bitmap($crop.Width, $crop.Height)
         $g = [System.Drawing.Graphics]::FromImage($piece)
         try {
-            $g.DrawImage($src, (New-Object System.Drawing.Rectangle(0, 0, $crop.Width, $crop.Height)), $crop, [System.Drawing.GraphicsUnit]::Pixel)
+            $g.DrawImage($srcImg, (New-Object System.Drawing.Rectangle(0, 0, $crop.Width, $crop.Height)), $crop, [System.Drawing.GraphicsUnit]::Pixel)
         } finally { $g.Dispose() }
         $big = New-Object System.Drawing.Bitmap(($crop.Width * 4), ($crop.Height * 4))
         $g2 = [System.Drawing.Graphics]::FromImage($big)
@@ -289,70 +340,83 @@ try {
             $g2.PixelOffsetMode = [System.Drawing.Drawing2D.PixelOffsetMode]::Half
             $g2.DrawImage($piece, 0, 0, $big.Width, $big.Height)
         } finally { $g2.Dispose() }
-        $path = Join-Path $OutDir 'ui01-2-seam-zoom.png'
+        $path = Join-Path $OutDir 'ui01b-4-seam-zoom.png'
         $big.Save($path, [System.Drawing.Imaging.ImageFormat]::Png)
-        Write-Output ("    shot ui01-2-seam-zoom.png {0}x{1} {2} B" -f $big.Width, $big.Height, (Get-Item $path).Length)
+        Write-Output ("    shot ui01b-4-seam-zoom.png {0}x{1} {2} B" -f $big.Width, $big.Height, (Get-Item $path).Length)
         $results += $path
         $big.Dispose(); $piece.Dispose()
-    } finally { $src.Dispose() }
+    } finally { $srcImg.Dispose() }
 
-    # ---- 3) 经典模式 ----
-    Write-Output '3) 经典模式'
+    # ---- 5) 经典模式：每卡一窗，窗口数应当增加 ----
+    Write-Output '5) 经典模式'
     Select-Element $shell.Root 'Launcher_ModeToggle_Classic'
-    Start-Sleep -Milliseconds 800
+    Start-Sleep -Milliseconds 900
+    Invoke-Element $shell.Root 'Launcher_Card_Demo'
+    Start-Sleep -Milliseconds 500
+    Invoke-Element $shell.Root 'Launcher_Card_Settings'
+    Start-Sleep -Milliseconds 900
+    $countClassic = Count-Windows $shell.Process.Id
+    Write-Output "    windows=$countClassic"
     Bring-Front $shell.Handle
-    $results += Shot 'ui01-3-classic.png'
+    $results += Shot 'ui01b-5-classic.png'
 
-    # ---- 4) 跟随：拖动前后对比（效率模式 + 跟随开）----
-    Write-Output '4) 跟随对比'
+    # ---- 6) 切回效率：收敛成一扇 ----
+    Write-Output '6) 切回效率模式，收敛'
     Select-Element $shell.Root 'Launcher_ModeToggle_Efficiency'
+    Start-Sleep -Milliseconds 1200
+    $countBack = Count-Windows $shell.Process.Id
+    Write-Output "    windows=$countBack"
+    Bring-Front $shell.Handle
+    $results += Shot 'ui01b-6-eff-collapsed.png'
+
+    # ---- 7) 跟随：拖动前后对比 ----
+    Write-Output '7) 跟随对比'
+    Invoke-Element $shell.Root 'Launcher_Card_Demo'
     Start-Sleep -Milliseconds 800
     $launcherRect = $shell.Root.Current.BoundingRectangle
-    $move = @{ Dx = 220; Dy = 90 }
-    $before = @{}
+    $followBefore = @{}
     foreach ($t in @('演示', '设置')) {
         $w = Find-Window $shell.Process $t
-        if ($w) { $before[$t] = $w.Current.BoundingRectangle }
+        if ($w) { $followBefore[$t] = $w.Current.BoundingRectangle }
     }
     Bring-Front $shell.Handle
-    $results += Shot 'ui01-4a-follow-before.png'
+    $results += Shot 'ui01b-7a-follow-before.png'
 
-    Move-Window $shell.Handle ([int]$launcherRect.Left + $move.Dx) ([int]$launcherRect.Top + $move.Dy)
+    Move-Window $shell.Handle ([int]$launcherRect.Left + 220) ([int]$launcherRect.Top + 90)
     Start-Sleep -Milliseconds 1500
     Bring-Front $shell.Handle
-    $results += Shot 'ui01-4b-follow-after.png'
-
+    $results += Shot 'ui01b-7b-follow-after.png'
     foreach ($t in @('演示', '设置')) {
         $w = Find-Window $shell.Process $t
-        if ($w -and $before.ContainsKey($t)) {
+        if ($w -and $followBefore.ContainsKey($t)) {
             $after = $w.Current.BoundingRectangle
-            Write-Output ("    follow {0}: d=({1:F0},{2:F0})" -f $t, ($after.Left - $before[$t].Left), ($after.Top - $before[$t].Top))
+            Write-Output ("    follow {0}: d=({1:F0},{2:F0})" -f $t, ($after.Left - $followBefore[$t].Left), ($after.Top - $followBefore[$t].Top))
         }
     }
 
-    # ---- 5) 关掉跟随：再拖一次，窗口不动 ----
-    Write-Output '5) 关掉跟随'
+    # ---- 8) 关掉跟随：再拖一次，窗口不动 ----
+    Write-Output '8) 关掉跟随'
     Invoke-Element $shell.Root 'Launcher_Card_Settings'
-    $setWin = Find-Window $shell.Process '设置'
-    if (-not $setWin) { throw '设置窗没出现' }
-    $toggled = Toggle-Element $setWin 'Settings_FollowToggle'
+    $setWin2 = Find-Window $shell.Process '设置'
+    if (-not $setWin2) { throw '设置窗没出现' }
+    $toggled = Toggle-Element $setWin2 'Settings_FollowToggle'
     Write-Output "    follow toggle -> $toggled"
-    Start-Sleep -Milliseconds 500
+    Start-Sleep -Milliseconds 600
     $launcherRect = $shell.Root.Current.BoundingRectangle
-    $beforeNoFollow = @{}
-    foreach ($t in @('演示')) {
+    $noFollowBefore = @{}
+    foreach ($t in @('设置')) {
         $w = Find-Window $shell.Process $t
-        if ($w) { $beforeNoFollow[$t] = $w.Current.BoundingRectangle }
+        if ($w) { $noFollowBefore[$t] = $w.Current.BoundingRectangle }
     }
     Move-Window $shell.Handle ([int]$launcherRect.Left - 120) ([int]$launcherRect.Top - 40)
     Start-Sleep -Milliseconds 1500
     Bring-Front $shell.Handle
-    $results += Shot 'ui01-5-follow-off.png'
-    foreach ($t in @('演示')) {
+    $results += Shot 'ui01b-8-follow-off.png'
+    foreach ($t in @('设置')) {
         $w = Find-Window $shell.Process $t
-        if ($w -and $beforeNoFollow.ContainsKey($t)) {
+        if ($w -and $noFollowBefore.ContainsKey($t)) {
             $after = $w.Current.BoundingRectangle
-            Write-Output ("    nofollow {0}: d=({1:F0},{2:F0})" -f $t, ($after.Left - $beforeNoFollow[$t].Left), ($after.Top - $beforeNoFollow[$t].Top))
+            Write-Output ("    nofollow {0}: d=({1:F0},{2:F0})" -f $t, ($after.Left - $noFollowBefore[$t].Left), ($after.Top - $noFollowBefore[$t].Top))
         }
     }
 

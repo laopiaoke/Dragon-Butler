@@ -16,5 +16,6 @@
 | [`V1462_REPORT.md`](V1462_REPORT.md) | v1.46.2 托盘右键菜单复刻导航栏（任务书 #18） |
 | [`V2_M0_REPORT.md`](V2_M0_REPORT.md) | v2 M0 可运行骨架与测试闸门 |
 | [`V2_UI01_REPORT.md`](V2_UI01_REPORT.md) | v2 UI01 QQ 风格外壳骨架 |
+| [`V2_UI01B_REPORT.md`](V2_UI01B_REPORT.md) | v2 UI01b 效率模式单栏跳转与关于页重写 |
 
 说明：各历史报告正文中互相提及的 `V*_REPORT.md` 文件名（例如 `V1421_REPORT.md`、`V1451_REPORT.md` 等），现均指本目录下的同名文件；历史报告提及的 `BUILD_REPORT.md`、`PHASE1_REPORT.md`、`PHASE2_REPORT.md`、`HOTFIX0_REPORT.md` 已归档至 [`docs/archive/`](../archive/README.md)。

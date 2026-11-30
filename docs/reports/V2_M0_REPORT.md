@@ -12,7 +12,7 @@
 |---|---|
 | `DragonButler.sln` | 解决方案，含 4 个新项目 |
 | `src/DragonButler.Core/DragonButler.Core.csproj` | `net8.0`（不是 `-windows`，见下） |
-| `src/DragonButler.Core/SoulText.cs` | 灵魂句唯一抄本 `SoulText.PluginEmpty` + `PluginEmptyLength` |
+| `src/DragonButler.Core/SoulText.cs` | 定稿文案唯一抄本 `SoulText.PluginEmpty` + `PluginEmptyLength` |
 | `src/DragonButler.App/` | WPF 壳：`App.xaml` / `MainWindow.xaml` / `app.manifest` |
 | `tests/DragonButler.Core.Tests/` | xUnit 6 条 |
 | `tests/DragonButler.App.UiTests/` | FlaUI 真启动 1 条（含截图） |
@@ -39,7 +39,7 @@
 
 前两个包在 M0 里还没有调用点。任务书要求基建一次冻结，所以先按版本引进来，避免后续每轮改 csproj 再触发 NuGet 还原。这一条在下面「隐藏行为申报」里也列了。
 
-## 二、灵魂句冻结
+## 二、定稿文案冻结
 
 正本（31 个 UTF-16 码位 / 93 字节）：
 
@@ -78,7 +78,7 @@ RED_EXIT=1
 改动：`Assert.Equal(SoulText.PluginEmpty, actual);` → 比对截短版
 
 ```
-失败 DragonButler.App.UiTests.UiSmokeTests.真启动_显示灵魂句_点关闭_进程退出 [777 ms]
+失败 DragonButler.App.UiTests.UiSmokeTests.真启动_显示定稿文案_点关闭_进程退出 [777 ms]
   Assert.Equal() Failure: Strings differ
   Expected: "现在一个插件都没有。这不影响任何功能。"
   Actual:   "现在一个插件都没有。这不影响任何功能——管家自己就能跑完一套。"
@@ -120,12 +120,12 @@ System.InvalidOperationException : No process is associated with this object.
 |---|---|---|---|---|
 | 1 | `CS1061: "Application"未包含"Process"的定义` ×3、`CS0219 soulProbe 未使用` | FlaUI 5.0 API 变更 | 弃用 `FlaUI.Core.Application`，改 `Process.Start` + `FromHandle`（见第四节） | 通过 |
 | 2 | `InvalidOperationException : No process is associated with this object.`（第二次跑必现） | `Application.Dispose` 丢了进程句柄 | 同上；并在 `finally` 里显式 `Kill(entireProcessTree: true)` 兜底 | 连续四轮通过 |
-| 3 | 720 宽时灵魂句断成「跑完一 / 套。」 | 窗口过窄 | 窗口 720×420 → **880×440**，`MinWidth 720` | 单行完整（截图） |
-| 4 | UIA 读到的 `Name` 是「灵魂句」这三个字而不是正文 | `AutomationProperties.Name` 覆盖了文本内容 | 从 `App_SoulText` / `App_CloseButton` 上删掉 `AutomationProperties.Name`，只留 `AutomationId` | 取到 31 字全文 |
+| 3 | 720 宽时定稿文案断成「跑完一 / 套。」 | 窗口过窄 | 窗口 720×420 → **880×440**，`MinWidth 720` | 单行完整（截图） |
+| 4 | UIA 读到的 `Name` 是「定稿文案」这三个字而不是正文 | `AutomationProperties.Name` 覆盖了文本内容 | 从 `App_SoulText` / `App_CloseButton` 上删掉 `AutomationProperties.Name`，只留 `AutomationId` | 取到 31 字全文 |
 | 5 | 截图里没有任务栏，三轮尝试均未解决 | 取图进程 DPI UNAWARE，`CopyFromScreen` 只截到 1536×864，裁掉了底部 60 物理像素——**不是遮挡**（见第六节） | `CaptureScreen` 开头切 PerMonitorV2，尺寸改从 `GetDeviceCaps(DESKTOPHORZRES)` 取；删掉「最小化其它窗口」那套 | 图变成 1920×1080，任务栏完整 |
 | 6 | 800×600 / 1024×768@125% / 1280×1024@150% 窗口右边缘出屏 | XAML 写死 880×440 DIP，缩放到物理像素后超出屏宽 | 新增 `FitToWorkArea()`：按 `SystemParameters.WorkArea` 只缩不放，`MinWidth` 同步下调 | 三格都收进屏内（见 7.3） |
 | 7 | 缩小后窗口贴左，右边空一大块 | `CenterScreen` 在缩小之前就定了位置 | XAML 改 `Manual`，`FitToWorkArea()` 末尾自己算居中 | 居中 |
-| 8 | 800×600 下灵魂句断成两行 | 752 宽减内边距放不下 22 号的 31 字 | 新增 `FitSoulTextToOneLine()`：22 → 14 逐级量 `DesiredSize.Width`，放得下就停 | 一行放下 |
+| 8 | 800×600 下定稿文案断成两行 | 752 宽减内边距放不下 22 号的 31 字 | 新增 `FitSoulTextToOneLine()`：22 → 14 逐级量 `DesiredSize.Width`，放得下就停 | 一行放下 |
 | 9 | 矩阵里写了 125% 却测的 100%（每档都在测上一档） | DPI 写入是异步的，写完立刻读拿到旧值 | `Set-DpiVerified` 改轮询（400 ms × 10 s） | 40 格全部 `实得缩放 == 请求缩放` |
 | 10 | 低分辨率下明明是 100% 却判「不可达」 | `DpiValue` 是相对当前分辨率的偏移，不是绝对档位，硬编码映射表必错 | 每切一个分辨率就扫一遍 level ∈ {-5…8}、现建映射表 | 40 格判定全部正确 |
 | 6 | `Add-Type -UsingNamespace System.Runtime.InteropServices` 报「using 指令以前在此命名空间中出现过」，整个类型定义失败 | PowerShell 5.1 的 `-MemberDefinition` 限制 | 改 `-TypeDefinition` 传完整源码 | 通过 |
@@ -206,8 +206,8 @@ SetProcessDpiAwarenessContext(new nint(-4)); // DPI_AWARENESS_CONTEXT_PER_MONITO
 | 判据 | 含义 |
 |---|---|
 | 窗口放得下 | 窗口物理尺寸 ≤ 工作区（扣掉任务栏后的可用区域）。放不下 = 用户看不到右边或下面的边缘 |
-| 灵魂句 31 字 | UIA 从 `App_SoulText` 读到的 `Name` 长度必须是 31（完整版灵魂句，见第二节） |
-| 灵魂句不超宽 | `0 < 灵魂句宽 ≤ 窗口宽`。超了就是被裁 |
+| 定稿文案 31 字 | UIA 从 `App_SoulText` 读到的 `Name` 长度必须是 31（完整版定稿文案，见第二节） |
+| 定稿文案不超宽 | `0 < 定稿文案宽 ≤ 窗口宽`。超了就是被裁 |
 | 窗口 DPI 对得上 | `GetDpiForWindow` ≈ 96 × 请求百分比。对不上说明缩放没真生效，测的是假档位 |
 
 ### 7.3 结果：40 个组合，24 通过 / 16 档位不可达 / 0 未通过
@@ -225,7 +225,7 @@ SetProcessDpiAwarenessContext(new nint(-4)); // DPI_AWARENESS_CONTEXT_PER_MONITO
 | 1760×990 | ✅ 880×440 | ✅ 1100×550 | ✅ 1320×660 | 不可达 |
 | 1920×1080 | ✅ 880×440 | ✅ 1100×550 | ✅ 1320×660 | ✅ 1540×770 |
 
-每一格的四条判据都过：灵魂句都是 31 字、都 `soulW ≤ winW`、`winDpi` 都等于对应缩放的 96 倍。
+每一格的四条判据都过：定稿文案都是 31 字、都 `soulW ≤ winW`、`winDpi` 都等于对应缩放的 96 倍。
 
 「不可达」一格的处理：脚本扫完 `DpiValue` 全部取值后，这个分辨率下确实没有那个百分比可选。**这是虚拟显示器的限制，不是代码缺陷**，所以判「档位不可达」而不是「未通过」——判失败会让闸门永远红。
 
@@ -237,22 +237,22 @@ SetProcessDpiAwarenessContext(new nint(-4)); // DPI_AWARENESS_CONTEXT_PER_MONITO
 |---|---|---|---|
 | 1 | 800×600 下窗口右边缘跑出屏幕 | XAML 写死 880×440 **DIP**，125% 时变 1100 物理像素，大于 1024 的屏宽 | `MainWindow.xaml.cs` 新增 `FitToWorkArea()`：取 `SystemParameters.WorkArea`（WPF 里单位就是 DIP，可直接和 `Width` 比），只缩不放，留 24 DIP 边距；当 `MinWidth > Width` 时把 `MinWidth` 一起降下来，否则会被下限顶回去 |
 | 2 | 缩小后窗口贴左，右边空一大块 | `WindowStartupLocation="CenterScreen"` 按 XAML 里的 880 居中，缩小发生在居中之后 | XAML 改 `WindowStartupLocation="Manual"`，`FitToWorkArea()` 末尾自己算 `Left` / `Top` 居中到工作区 |
-| 3 | 800×600 下灵魂句断成两行（「——管家自己就能跑完一套。」掉到第二行） | 752 宽的窗减去内边距后放不下 22 号的 31 个字 | 新增 `FitSoulTextToOneLine()`：在 `SoulTextBlock.Loaded` 里从 22 号逐级 −1，用一个 `TextWrapping=NoWrap` 的探针 `TextBlock` 量 `DesiredSize.Width`，直到 `≤ 实际宽` 为止；下限 14 号，再小就不像给人看的字了。只在这个窗上缩，不动 XAML 默认值 |
+| 3 | 800×600 下定稿文案断成两行（「——管家自己就能跑完一套。」掉到第二行） | 752 宽的窗减去内边距后放不下 22 号的 31 个字 | 新增 `FitSoulTextToOneLine()`：在 `SoulTextBlock.Loaded` 里从 22 号逐级 −1，用一个 `TextWrapping=NoWrap` 的探针 `TextBlock` 量 `DesiredSize.Width`，直到 `≤ 实际宽` 为止；下限 14 号，再小就不像给人看的字了。只在这个窗上缩，不动 XAML 默认值 |
 | 4 | 截图裁掉了任务栏 | 取图进程 DPI UNAWARE | 见第六节 |
 
 修前后对照：
 
 | 场景 | 修前 | 修后 |
 |---|---|---|
-| 800×600 @100% | 880×440，右边缘出屏，灵魂句两行 | 752×440 居中，灵魂句一行 |
+| 800×600 @100% | 880×440，右边缘出屏，定稿文案两行 | 752×440 居中，定稿文案一行 |
 | 1024×768 @125% | 1100×550，右边缘出屏 | 964×550 居中，一行 |
 | 1280×1024 @150% | 1320×660，右边缘出屏 | 1208×660 居中，一行 |
 
 三类修法都只作用于「窗口放不下」这一种情况，1920×1080 下仍是 880×440，没有任何变化。
 
-![800×600 @100%：752×440 居中，灵魂句一行，任务栏完整](../proto/v2m0_800x600.png)
+![800×600 @100%：752×440 居中，定稿文案一行，任务栏完整](../proto/v2m0_800x600.png)
 
-![1280×1024 @150%：1208×660 居中，灵魂句一行](../proto/v2m0_1280x1024_150.png)
+![1280×1024 @150%：1208×660 居中，定稿文案一行](../proto/v2m0_1280x1024_150.png)
 
 ### 7.5 为什么最高只到 175%
 
@@ -323,7 +323,7 @@ SetProcessDpiAwarenessContext(new nint(-4)); // DPI_AWARENESS_CONTEXT_PER_MONITO
   22 条全 ·
 ==> v2 xUnit（Core）
   已通过! - 失败: 0，通过: 6
-==> v2 真启动（FlaUI：灵魂句 → 点关闭 → 进程退出）
+==> v2 真启动（FlaUI：定稿文案 → 点关闭 → 进程退出）
   已通过! - 失败: 0，通过: 1
 ==> 文件大小闸门（单文件 ≤ 20 KB）
   文件大小：OK（上限 20 KB，白名单 14 个存量文件）
@@ -346,7 +346,7 @@ VERIFY-EXIT=0
 | 窗口在高分屏上不糊 | `app.manifest` PerMonitorV2；`GetDpiForWindow` 实测 96/120/144/168 四档 | ✅ |
 | 小屏上窗口不会跑出屏幕 | `FitToWorkArea()` 按 `SystemParameters.WorkArea` 只缩不放；矩阵里 800×600 收到 752×440 | ✅（见 7.3） |
 | 缩过之后仍然是居中的 | `WindowStartupLocation="Manual"` + `FitToWorkArea()` 末尾自己算 `Left`/`Top` | ✅（见 7.4 #2） |
-| 灵魂句永远一行 | `FitSoulTextToOneLine()` 在 `Loaded` 里 22 → 14 逐级量宽；14 号还放不下才换行 | ✅（见 7.4 #3） |
+| 定稿文案永远一行 | `FitSoulTextToOneLine()` 在 `Loaded` 里 22 → 14 逐级量宽；14 号还放不下才换行 | ✅（见 7.4 #3） |
 
 ## 十一、隐藏行为申报
 
@@ -357,7 +357,7 @@ VERIFY-EXIT=0
 | `verify.ps1 -SkipUi` 跳过真启动 | 无桌面环境用 | 选项名自带说明，输出里也能看出 3c 段没出现 |
 | UI 测试截图的存放目录 | `%TEMP%\dragon-butler-v2\`，与 v1 的 `dragon-ui` 分开 | 测试失败时 vs 正常时都只写这一个目录 |
 | 窗口在放不下时被自动缩小 | 任务书没要求，但不缩就会出屏。判据：`工作区 - 24 DIP`，只缩不放；1920×1080 下不触发 | 用户在缩小后的窗口里能看到全部内容，没有额外提示。**若将来 M1 有了横向布局，这个自动缩小可能把控件挤变形**，届时改为「提示用户放大窗口」更诚实 |
-| 灵魂句字号在窄窗上自动降到 14 | 同上，为了一行放得下 | 无提示。14 号仍放不下时退回换行，不再缩 |
+| 定稿文案字号在窄窗上自动降到 14 | 同上，为了一行放得下 | 无提示。14 号仍放不下时退回换行，不再缩 |
 | `\scripts\capture-*.ps1` 会真的改系统分辨率与缩放 | 矩阵测试需要，脚本在 `finally` 里还原 | 输出里逐档打印「原始：1280x720，DpiValue=3」与「还原」两行；中途 Ctrl+C 也走 `finally` |
 | 测试用例失败时进程未退出 | `finally` 里 `Close()` → `WaitForExit(3000)` → `Kill(tree)` | 杀进程的动作不写日志（测试进程本身会退出，日志留不下）；`verify.ps1` 另有独立的残留检查 |
 
@@ -391,4 +391,4 @@ VERIFY-EXIT=0
 | `scripts/capture-resolution-matrix.ps1` | 新增：10 分辨率 × 4 档，每格四条判据，出 `resolution-matrix.md` |
 | `docs/proto/v2m0_{main,800x600,1280x1024_150,1920_150}.png` | 四张真机截图，任务栏均在画面底部 |
 
-四条真缺陷（窗口越界、缩小后不居中、灵魂句换行、截图裁掉任务栏）的定位与修法见 7.4；矩阵结果见 7.3。
+四条真缺陷（窗口越界、缩小后不居中、定稿文案换行、截图裁掉任务栏）的定位与修法见 7.4；矩阵结果见 7.3。

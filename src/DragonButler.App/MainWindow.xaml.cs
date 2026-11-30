@@ -8,9 +8,9 @@ namespace DragonButler.App;
 /// v2 / UI01 的启动器。窄长条，点卡片开功能窗，底部切模式与退出。
 ///
 /// <para>
-/// M0 留下的两条机制在这里继承：<see cref="FitToWorkArea"/> 让窄屏不越界，
-/// <see cref="FitSoulTextToOneLine"/> 保单行——只是现在灵魂句搬进了「关于」窗，
-/// 缩字号那套跟着搬过去（见 <see cref="AboutBody"/>）。
+/// M0 留下的机制在这里继承：<see cref="FitToWorkArea"/> 让窄屏不越界。
+/// 卡片上没有必须单行显示的文字——关于页按正常 WPF 规则换行，
+/// 所以早年那套「逐级缩字号保单行」的做法已经不需要了。
 /// </para>
 /// </summary>
 public partial class MainWindow : Window
@@ -211,73 +211,80 @@ public partial class MainWindow : Window
     }
 
     /// <summary>
-    /// 关于窗：这里放完整版灵魂句，一字不改。
+    /// 关于窗：写清这是什么、现在做到哪一步、版本号。
     ///
     /// <para>
-    /// 单行缩字号的逻辑跟着搬过来：关于窗比 M0 那个 880 宽的窗窄，
-    /// 22 号必然放不下，所以从 22 逐级降到 14 直到一行装得下。
+    /// 这里不再放任何仪式性文案。用户点「关于」是想确认两件事——
+    /// 这软件是干什么的、我这版到什么程度了，一行一句回答就够。
+    /// 文字按正常 WPF 排版换行，不做「必须单行」之类的强约束。
     /// </para>
     /// </summary>
     private static UIElement AboutBody()
     {
         var panel = new StackPanel();
 
-        var soul = new TextBlock
+        panel.Children.Add(new TextBlock
         {
-            Text = SoulText.PluginEmpty,
+            Text = "Dragon-Butler 一条龙管家",
             Style = (Style)Application.Current.FindResource("FeatureWindowText"),
-            FontSize = 22,
-            LineHeight = 34,
+            FontSize = 16,
+            FontWeight = FontWeights.SemiBold,
             TextWrapping = TextWrapping.Wrap,
-        };
-        System.Windows.Automation.AutomationProperties.SetAutomationId(soul, "About_SoulText");
-        // 刻意不写 SetName：UIA 的 Name 会优先取显式设的名字，
-        // 写了它就再也读不到文本本身，而测试要断言的正是那 31 个字。
-
-        soul.Loaded += (_, _) => FitToOneLine(soul, 22, 12);
-        panel.Children.Add(soul);
+        });
 
         panel.Children.Add(new TextBlock
         {
-            Text = "v2 / UI01 骨架。业务功能从 M1 开始，这一版只有窗口与卡片。",
+            Text = "替你在挂机软件里按下「开始」，盯着它跑完，跑完按你说的关机、睡眠或者叫你一声。"
+                 + "托管、定时、失败推送都在这一个程序里，不需要另装服务端。",
+            Style = (Style)Application.Current.FindResource("FeatureWindowText"),
+            FontSize = 12,
+            LineHeight = 20,
+            Margin = new Thickness(0, 10, 0, 0),
+            TextWrapping = TextWrapping.Wrap,
+        });
+
+        var state = new TextBlock
+        {
+            Text = "当前状态：骨架阶段，窗口与卡片已经能跑；一条龙、规则、推送等功能从 M1 起逐个接上。",
+            Style = (Style)Application.Current.FindResource("FeatureWindowText"),
+            FontSize = 12,
+            LineHeight = 20,
+            Margin = new Thickness(0, 14, 0, 0),
+            TextWrapping = TextWrapping.Wrap,
+        };
+        System.Windows.Automation.AutomationProperties.SetAutomationId(state, "About_StateText");
+        panel.Children.Add(state);
+
+        var version = new TextBlock
+        {
+            Text = AboutVersion,
             Style = (Style)Application.Current.FindResource("FeatureWindowText"),
             FontSize = 11,
-            LineHeight = 18,
-            Margin = new Thickness(0, 16, 0, 0),
+            Margin = new Thickness(0, 14, 0, 0),
+            TextWrapping = TextWrapping.Wrap,
             Foreground = new System.Windows.Media.SolidColorBrush(
                 System.Windows.Media.Color.FromRgb(0x6E, 0x74, 0x7E)),
-        });
+        };
+        System.Windows.Automation.AutomationProperties.SetAutomationId(version, "About_VersionText");
+        panel.Children.Add(version);
 
         return panel;
     }
 
-    private static void FitToOneLine(TextBlock target, double original, double min)
+    /// <summary>
+    /// 关于窗里显示的版本号。取程序集版本的第 3 段（<c>1.47.1.0</c> → <c>v1.47.1</c>），
+    /// 与本软件一贯的叫法对齐；取不到就写「未知」，不抛。
+    /// </summary>
+    private static string AboutVersion
     {
-        if (target.ActualWidth <= 0) return;
-
-        double fontSize = original;
-        while (fontSize > min && !Fits(target, fontSize))
+        get
         {
-            fontSize -= 1;
+            Version? v = typeof(MainWindow).Assembly.GetName().Version;
+            if (v == null) return "未知";
+            string text = $"v{v.Major}.{v.Minor}.{Math.Max(0, v.Build)}";
+            return text;
         }
-
-        target.FontSize = fontSize;
     }
-
-    private static bool Fits(TextBlock target, double fontSize)
-    {
-        var probe = new TextBlock
-        {
-            Text = target.Text,
-            FontFamily = target.FontFamily,
-            FontSize = fontSize,
-            FontWeight = target.FontWeight,
-            TextWrapping = TextWrapping.NoWrap,
-        };
-        probe.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
-        return probe.DesiredSize.Width <= target.ActualWidth + 0.5;
-    }
-
     private void ModeEfficiency_Checked(object sender, RoutedEventArgs e)
     {
         if (_manager != null) _manager.Mode = LauncherMode.Efficiency;
