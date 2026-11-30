@@ -1,0 +1,8 @@
+<Application x:Class="DragonButler.App.App"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             StartupUri="MainWindow.xaml">
+    <Application.Resources>
+        <!-- v2 / M0：主题与样式属于 M10 与 UI01，这里不放任何资源。 -->
+    </Application.Resources>
+</Application>

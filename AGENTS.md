@@ -19,10 +19,17 @@ Dragon-Butler（一条龙管家）：Windows 桌面小工具，替人按下「�
 
 | 决议 | 现状（2026-11-30 实测） |
 |---|---|
-| 技术栈冻结：.NET 8 + WPF；CommunityToolkit.Mvvm；Microsoft.Extensions.Hosting；xUnit；FlaUI.UIA3。不讨论、不替换 | 只有 **.NET 8 + WPF**（`net8.0-windows` + `UseWPF`）。另外四个库**全库零引用**（`CommunityToolkit` / `FlaUI` / `xunit` / `Hosting` 搜索无命中）。补它们属于新工作，不是「已冻结所以不用管」 |
+| 技术栈冻结：.NET 8 + WPF；CommunityToolkit.Mvvm；Microsoft.Extensions.Hosting；xUnit；FlaUI.UIA3。不讨论、不替换 | **五件套已就位**（M0 交付）：`src/DragonButler.App` 引 `CommunityToolkit.Mvvm 8.4.0` + `Microsoft.Extensions.Hosting 8.0.1`；`tests/DragonButler.Core.Tests` 引 xUnit；`tests/DragonButler.App.UiTests` 引 `FlaUI.UIA3 5.0.0`。v1 的 `Dragon Butler/` 仍是零第三方依赖（CI 依赖审计仍在跑，只对 v2 新工程放行白名单） |
 | 核心闭环：点 → 确认 → 放手 → 喊我 → 三行字（早上报告三行：昨晚几点开跑 / 跑完没有 / 电脑几点关） | 报告已存在（`MorningReportService.RenderText`），但**不是三行**：现在是「昨天跑了这些 / 异常与处理 / 配置组执行 / 每个工具 / 合计耗时」多段式。收成三行是待做项 |
-| M 路线图：M0 骨架 → UI01 Launcher → M1 一条龙 → M2 规则引擎 → M3 失败推送（D44，最高优先级补丁）→ M4 极客模式 → M5+ 自启/最小化/托盘/设置备份/失败续跑/主题 | 已做：一条龙、自启、启动最小化、托盘、设置备份、失败续跑、主题、失败推送。**未做：UI01 Launcher、M2 规则引擎、M4 极客模式** |
+| M 路线图：M0 骨架 → UI01 Launcher → M1 一条龙 → M2 规则引擎 → M3 失败推送（D44，最高优先级补丁）→ M4 极客模式 → M5+ 自启/最小化/托盘/设置备份/失败续跑/主题 | **M0 已完成**（`src/DragonButler.Core` / `src/DragonButler.App` / 两个测试工程 / 解决方案 / CI 双构建）。v1 已在跑真实任务的部分：一条龙、自启、启动最小化、托盘、设置备份、失败续跑、主题、失败推送。**未做：UI01 Launcher、M2 规则引擎、M4 极客模式** |
 | 功能优先级铁律：一条龙是软件存在的理由，它完善前不做任何其他功能；定时 > 自启 > 最小化 | 一条龙已完成并在跑真实任务 |
+
+### M0 四条拍板（2026-11-30，后续轮次一律照此）
+
+1. **灵魂句以完整版为唯一正本**：「现在一个插件都没有。这不影响任何功能——管家自己就能跑完一套。」（31 个 UTF-16 码位 / 93 字节）。`docs/SOUL.md` 与 v1 代码原样保留；v2 新工程里的抄本在 `src/DragonButler.Core/SoulText.cs`，测试逐字比对。v2 增补文档里那句截短版**作废**，不要拿它去「修正」任何代码。
+2. **开发顺序冻结**：M0 → UI01 → M1 → M2 → M3 → M4 → M5+，严禁跳序。原因写在任务书里：M3 是最高优先级补丁，但它依赖 M1 的判定链存在，跳过去做等于在沙地上盖楼。
+3. **效率模式默认「贴 Launcher 右侧 + 拖动跟随」，且可关**。QQ 实测（`docs/plans/ui-reference-qq.md`）证明 QQ 自己是纯视觉对齐、不锁窗口；本项目按产品原话做跟随，但**不用 `SetParent`**（跨进程设父会把消息泵搅乱），用位置锚定。
+4. **v1 三件遗留进 backlog，v1 冻结期一律不动**：4 处空 `catch` 是否加日志、插件行 `MaxWidth = 320` 是否放宽、主页收起态仍超 34px。这三条要等 v2 对应模块做到那里再一起处理。
 
 ### 规则系统（冻结，尚未实现）
 
