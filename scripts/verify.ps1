@@ -56,6 +56,13 @@ try {
     if ($LASTEXITCODE -ne 0) { $fail += 'StubTool 编译' }
     $null = dotnet build "tests\CoordinatorProbe\CoordinatorProbe.csproj" -c Release -v q 2>&1
     if ($LASTEXITCODE -ne 0) { $fail += 'CoordinatorProbe 编译' }
+
+    # v2 与 v1 是两套工程：这里用解决方案一次带上 v2 的四个项目，
+    # 同样要 0 警告——v2 的 csproj 里已经开了 TreatWarningsAsErrors，
+    # 所以只要有一条警告，dotnet build 自己就会失败。
+    $null = dotnet build "DragonButler.sln" -c Release -v q 2>&1
+    if ($LASTEXITCODE -ne 0) { $fail += 'v2 解决方案编译' }
+
     if ($fail.Count -gt 0) {
         Write-Host ''
         Write-Host '编译没过，后面的断言没有意义。' -ForegroundColor Red
@@ -117,6 +124,42 @@ try {
         }
     }
     if ($bad.Count -gt 0) { $fail += ('探针：' + ($bad -join '、')) }
+
+    # ---------- 3b. v2 xUnit ----------
+    # 只跑 Core.Tests。App.UiTests 是 FlaUI 真启动，需要可交互桌面；
+    # 这里不放进闸门，它由 .\scripts\verify.ps1 -Ui 单独拉起来。
+    Step 'v2 xUnit（Core）'
+    $unitOut = (dotnet test "tests\DragonButler.Core.Tests\DragonButler.Core.Tests.csproj" `
+                    -c Release --no-build 2>&1 | Out-String)
+    $unitExit = $LASTEXITCODE
+    $unitLine = ($unitOut -split "`n" | Select-String -Pattern '已通过!|失败!' | Select-Object -First 1)
+    if ($unitLine) { Write-Host ('  ' + $unitLine.ToString().Trim()) }
+    if ($unitExit -ne 0) {
+        $fail += 'v2 xUnit'
+        Write-Host ($unitOut -split "`n" | Select-String -Pattern '失败|Assert|Expected|Actual' |
+                    Select-Object -First 10 | Out-String)
+    }
+
+    # ---------- 3c. v2 真启动（要桌面，-SkipUi 时跳过）----------
+    if (-not $SkipUi) {
+        Step 'v2 真启动（FlaUI：灵魂句 → 点关闭 → 进程退出）'
+        $uiTestOut = (dotnet test "tests\DragonButler.App.UiTests\DragonButler.App.UiTests.csproj" `
+                          -c Release --no-build 2>&1 | Out-String)
+        $uiTestExit = $LASTEXITCODE
+        $uiTestLine = ($uiTestOut -split "`n" | Select-String -Pattern '已通过!|失败!' | Select-Object -First 1)
+        if ($uiTestLine) { Write-Host ('  ' + $uiTestLine.ToString().Trim()) }
+        if ($uiTestExit -ne 0) {
+            $fail += 'v2 真启动'
+            Write-Host ($uiTestOut -split "`n" | Select-String -Pattern '失败|Assert|Expected|Actual' |
+                        Select-Object -First 10 | Out-String)
+        }
+        $left = @(Get-Process DragonButler.App -ErrorAction SilentlyContinue)
+        if ($left.Count -gt 0) {
+            $fail += 'v2 真启动：残留进程'
+            Write-Host "  残留 $($left.Count) 个 DragonButler.App 进程" -ForegroundColor Red
+            $left | ForEach-Object { try { $_.Kill() } catch { } }
+        }
+    }
 
     # ---------- 4. 文件大小闸门 ----------
     Step '文件大小闸门（单文件 ≤ 20 KB）'
