@@ -143,8 +143,11 @@ try {
     # ---------- 3c. v2 真启动（要桌面，-SkipUi 时跳过）----------
     if (-not $SkipUi) {
         Step 'v2 真启动（FlaUI：关于页说明 → 点退出 → 进程退出）'
+        # 不带 --no-build：上面只编了主工程和探针，UiTests 自己的程序集如果照旧复用，
+        # 它引用的 DragonButler.App.exe 可能是拆分前的旧产物——本地单跑 dotnet test 会重编所以永远绿，
+        # 进了闸门就是红的。这一条是实测踩出来的：拆完 partial 推 main 就在这里被拦。
         $uiTestOut = (dotnet test "tests\DragonButler.App.UiTests\DragonButler.App.UiTests.csproj" `
-                          -c Release --no-build 2>&1 | Out-String)
+                          -c Release 2>&1 | Out-String)
         $uiTestExit = $LASTEXITCODE
         $uiTestLine = ($uiTestOut -split "`n" | Select-String -Pattern '已通过!|失败!' | Select-Object -First 1)
         if ($uiTestLine) { Write-Host ('  ' + $uiTestLine.ToString().Trim()) }
