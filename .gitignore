@@ -31,3 +31,6 @@ artifacts/
 /tools/
 /cache/
 
+# ---------- 测试产物 ----------
+TestResults/
+*.trx

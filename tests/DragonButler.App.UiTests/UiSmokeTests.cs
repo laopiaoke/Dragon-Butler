@@ -69,6 +69,14 @@ public sealed class UiSmokeTests
             Window window = automation.FromHandle(handle).AsWindow();
             Assert.False(window.IsOffscreen, "主窗出现了但判定为不可见（IsOffscreen=true）");
 
+            // 1b) 等卡片真的进了 UIA 树。句柄出现得比内容早，这段时间里问子树会拿到空的；
+            //     连续跑（比如闸门里刚跑完 27 组探针）UIA 响应还会更慢，6 秒不够。
+            //     只等一张卡就够——五张卡是同一个 DataTemplate 里一次建出来的。
+            bool cardsReady = WaitUntil(
+                () => window.FindFirstDescendant(cf => cf.ByAutomationId("Launcher_Card_Demo")) is not null,
+                TimeSpan.FromSeconds(20));
+            Assert.True(cardsReady, "启动器把窗口交出来了，但卡片一直没进 UIA 树（等满 20 秒）");
+
             // 2) 点开「关于」，说明文字与版本号在那一扇窗里
             Find(window, "Launcher_Card_About").AsButton().Invoke();
 
