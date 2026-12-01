@@ -142,9 +142,23 @@ v2 FlaUI 真启动     13 条全绿
 1. **推送渠道还是空的**：`NoChannelPushSink` 让所有喊人都落成「只记在本地留痕里」。M3 会接真渠道，这一轮不碰。
 2. **盯谁靠进程名猜**：`HYP,launcher` 是硬编码的进程名。启动器改名就得改代码——`RealRunProcessNames` 这个常量该进设置，但那是 UI01b 之后的事。
 3. **产品路径下找不到进程时不会自动重试**：只会在面板上写「启动器现在没在跑」，要用户手动再点。自动轮询扫进程属于「顺手做」，不在 M1R 范围。
-4. **原神下载未完成**：本轮结束时还在下（76 GB / 预计 105 GB）。所以「下载完成 → 一条龙真跑 → 收尾无残留」这一段端到端**还没有真跑过**，只跑了跟踪、崩溃、无进展三条链。
+4. **一条龙端到端真跑还没做，卡在登录**：原神本体已经下完（140.04 GB / 2975 文件，`chunk`、`staging` 已清空），`YuanShen.exe` 能启动、6 秒出主窗、标题「原神」，说明 `installPath` 填对了。但游戏停在登录界面——`AppData\LocalLow\miHoYo\原神\SDKCache` 不存在，说明这台机器从没登录过。**登录要账号密码，这一步我不碰**：不做、不代填、不读取任何凭据。所以在用户自己登录之前，「下载完成 → 一条龙真跑 → 收尾无残留」这一段端到端**没有跑过**。
 
-## 八 改动清单
+## 八 原神本体下载与启动验证（补充）
+
+| 项 | 结果 |
+|---|---|
+| 下载总量 | 140.04 GB / 2975 文件（`chunk`、`staging` 归零，`Audio_Chinese_pkg_version` 已落） |
+| 峰值速率 | 约 27 MB/s（19 分钟下了约 30 GB 的稳定段） |
+| 磁盘余量 | 下载完成后剩 231.5 GB |
+| `installPath` | `C:\Program Files\miHoYo Launcher\games\Genshin Impact Game`（写进 `C:\APP\BetterGI\User\config.json`，原文件备份为 `config.json.bak-m1r`） |
+| 启动验证 | `YuanShen.exe` 直接跑起来，**6 秒出主窗**，`MainWindowTitle = 原神`，无崩溃（`m1r-game-launched.png`） |
+| 登录态 | **没有**。`SDKCache` 不存在，游戏停在登录界面 |
+| 关闭 | `CloseMainWindow()` 后进程归零，无残留 |
+
+原神本体装的是 `140 GB` 而不是先前估的 105 GB——这个数字本身值得记下来，以后估下载时间别再按 105 算。
+
+## 九 改动清单
 
 **新增（11）**：`src/DragonButler.Core/M1/ProcessRun.cs`、`DirectorySizeProbe.cs`、`src/DragonButler.App/M1/RealRunSession.cs`、`RealRunPanel.cs`、`tests/DragonButler.Core.Tests/ProcessRunTests.cs`、`ProcessRunReattachTests.cs`、`scripts/capture-m1r-real.ps1`、`capture-m1r-crash.ps1`、`capture-m1r-stall.ps1`、`capture-m1r-reattach.ps1`、`capture-m1r-reattach2.ps1`
 
