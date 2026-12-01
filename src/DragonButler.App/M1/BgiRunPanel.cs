@@ -42,6 +42,24 @@ internal static class BgiRunPanel
         AutomationProperties.SetAutomationId(state, "Bgi_StateText");
         host.Children.Add(state);
 
+        // 上一趟没跑成时挂在这里的那条橙字。产品裁决 4：行为不改（照样从头跑），但必须说清楚，
+        // 否则用户以为自己点的是「继续上次没跑完的那一半」。
+        var restartNote = new Border
+        {
+            Margin = new Thickness(0, 8, 0, 0),
+            Padding = new Thickness(10, 8, 10, 8),
+            CornerRadius = new CornerRadius(6),
+            Background = new SolidColorBrush(Color.FromRgb(0x3A, 0x2E, 0x1E)),
+            BorderBrush = Warn,
+            BorderThickness = new Thickness(0, 0, 0, 0),
+            Visibility = Visibility.Collapsed,
+        };
+        TextBlock restartText = Line("", 11, Warn);
+        restartText.TextWrapping = TextWrapping.Wrap;
+        AutomationProperties.SetAutomationId(restartText, "Bgi_RestartNote");
+        restartNote.Child = restartText;
+        host.Children.Add(restartNote);
+
         // 这一行是「我认的什么算跑完」。不写出来的话，用户没法判断它是不是认错了。
         TextBlock plan = Line("", 11, Secondary);
         plan.Margin = new Thickness(0, 6, 0, 0);
@@ -139,6 +157,10 @@ internal static class BgiRunPanel
             // 跑着的时候不许再点「开始跑」：第二次点会在同一台判定机上重开一轮，
             // 上一轮已经攒下的留痕会被清空，而用户以为自己只是催了一下。
             startButton.IsEnabled = !session.IsRunning;
+
+            string? restart = session.DescribeRestartForUser();
+            restartNote.Visibility = restart == null ? Visibility.Collapsed : Visibility.Visible;
+            restartText.Text = restart ?? "";
 
             records.Children.Clear();
             foreach (RunRecord record in session.Supervisor.Records)

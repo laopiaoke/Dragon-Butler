@@ -275,6 +275,32 @@ internal sealed class BgiRunSession : IDisposable
             }
         });
 
+    /// <summary>
+    /// 上一次是不是没跑成。
+    ///
+    /// <para>
+    /// 只认「失败 / 超时 / 判了没跑成」，不认「用户主动停下」：主动停是用户的决定，
+    /// 他下一趟接着跑不需要被提醒。这条区别写在 <see cref="DescribeRestartForUser"/> 里。
+    /// </para>
+    /// </summary>
+    public bool LastRunFailed => Supervisor.Verdict is { } v && v.Phase == RunPhase.Failed;
+
+    /// <summary>
+    /// 下一趟要不要在界面上方挂一条橙色的「这次是从头重跑」。
+    ///
+    /// <para>
+    /// 产品裁决 4 要求 M1 只做诚实化：行为不改（照样从头跑），但必须说清楚。
+    /// 这一趟还没开始、而上一趟判过失败时返回文案；否则返回 null。
+    /// </para>
+    /// </summary>
+    public string? DescribeRestartForUser()
+    {
+        if (!HasStarted || IsRunning) return null;
+        if (!LastRunFailed) return null;
+
+        return ResumeHonesty.DescribeRestart(Supervisor.Verdict?.Reason);
+    }
+
     public void Dispose()
     {
         _timer.Stop();

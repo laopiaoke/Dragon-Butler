@@ -150,7 +150,11 @@ Write-Output ("进程   = " + (Read-Text 'Bgi_WatchedText'))
 Write-Output ("详情   = " + (Read-Text 'Bgi_DetailText'))
 Write-Output ("证据   = " + (Read-Text 'Bgi_EvidenceText'))
 Write-Output ("阈值   = " + (Read-Text 'Bgi_ThresholdText'))
+# 游戏起来之后会盖住我们的窗，终态截图同样要先提到最前。
+[void][W1R2]::SetWindowPos($fh, [IntPtr](-1), 0, 0, 0, 0, 0x0001 -bor 0x0002 -bor 0x0040)
+Start-Sleep -Milliseconds 700
 Save-Shot 'm1r2-verdict.png' $fh | Out-Null
+[void][W1R2]::SetWindowPos($fh, [IntPtr](-2), 0, 0, 0, 0, 0x0001 -bor 0x0002 -bor 0x0010)
 
 Write-Output ("BGI 残留 = " + @(Get-Process -Name BetterGI -ErrorAction SilentlyContinue).Count)
 Write-Output ("原神残留 = " + @(Get-Process -Name YuanShen -ErrorAction SilentlyContinue).Count)
