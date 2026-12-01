@@ -45,6 +45,12 @@ internal static class RealRunPanel
         AutomationProperties.SetAutomationId(watching, "Real_WatchedText");
         host.Children.Add(watching);
 
+        TextBlock attachNote = Line("", 11, Dim);
+        attachNote.Margin = new Thickness(0, 4, 0, 0);
+        attachNote.Visibility = Visibility.Collapsed;
+        AutomationProperties.SetAutomationId(attachNote, "Real_AttachNote");
+        host.Children.Add(attachNote);
+
         TextBlock bytes = Line("", 11, Secondary);
         bytes.Margin = new Thickness(0, 4, 0, 0);
         AutomationProperties.SetAutomationId(bytes, "Real_BytesText");
@@ -101,6 +107,10 @@ internal static class RealRunPanel
                 ? "没有盯上任何进程：" + session.StartError
                 : "盯着 " + session.DescribeWatched();
             watching.Foreground = session.StartError != null ? Warn : Secondary;
+
+            // 手动重扫后回一句话。按钮按下去什么都没变，用户会以为它坏了。
+            attachNote.Text = session.AttachNote ?? "";
+            attachNote.Visibility = session.AttachNote == null ? Visibility.Collapsed : Visibility.Visible;
 
             // 没量过磁盘时就别提磁盘——「磁盘上已经 还没量」是一句读不通的话。
             var parts = new List<string>();

@@ -19,7 +19,6 @@ internal sealed class RealRunSession : IDisposable
 {
     private readonly DispatcherTimer _timer;
     private readonly ProcessRun _run;
-    private bool _started;
 
     public RealRunSession(string title, IPushSink push, TimeSpan noProgressThreshold)
     {
@@ -55,19 +54,56 @@ internal sealed class RealRunSession : IDisposable
 
     public string? StartError { get; private set; }
 
-    /// <summary>盯一个已经在跑的进程。返回 false 时 <see cref="StartError"/> 有话说。</summary>
+    /// <summary>
+    /// 上一次「找进程」这件事的结果，写给人看。
+    ///
+    /// <para>
+    /// 有这个字段是因为「重新找进程盯上」按下去可能什么都不用变（还是那一个）。
+    /// 按钮点了没反应，用户会以为它坏了——所以无论换没换，都要留一句能看见的话。
+    /// </para>
+    /// </summary>
+    public string? AttachNote { get; private set; }
+
+    /// <summary>记一句「刚才找人这件事怎么样了」，并让界面重画。</summary>
+    public void NoteAttach(string note)
+    {
+        AttachNote = note;
+        Changed?.Invoke();
+    }
+
+    /// <summary>
+    /// 盯一个已经在跑的进程。返回 false 时 <see cref="StartError"/> 有话说。
+    ///
+    /// <para>
+    /// 可以反复调：启动器重启过、或者一开始没找到它，点「重新找进程盯上」就再走一遍。
+    /// 换进程时判定机从头开始——上一轮那个进程的结论不该算到这一轮头上。
+    /// </para>
+    /// </summary>
     public bool Watch(int pid, string? watchDirectory, DateTimeOffset now)
     {
-        if (_started) return true;
-        _started = true;
+        // 盯的还是同一个进程、而且这一轮还没定案：什么都不做。
+        //
+        // 底下 Attach 会调 BeginRun 把判定机重置，留痕从零开始。
+        // 用户点「重新找进程盯上」的意思通常只是「再看一眼」，
+        // 不该因此把已经记下的那几条抹掉。
+        if (pid != 0 && pid == WatchedPid && !Supervisor.IsDecided && _timer.IsEnabled)
+        {
+            Changed?.Invoke();
+            return true;
+        }
+
+        _timer.Stop();
 
         WatchedPid = pid;
         WatchDirectory = watchDirectory;
+        StartError = null;
 
         bool ok = _run.Attach(pid, now);
         if (!ok)
         {
             StartError = Supervisor.Verdict?.Reason ?? "没能盯上这个进程。";
+            _timer.Stop();
+            Changed?.Invoke();
             return false;
         }
 
@@ -80,6 +116,7 @@ internal sealed class RealRunSession : IDisposable
         }
 
         _timer.Start();
+        Changed?.Invoke();
         return true;
     }
 

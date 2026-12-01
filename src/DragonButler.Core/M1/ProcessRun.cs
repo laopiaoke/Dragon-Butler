@@ -68,6 +68,13 @@ public sealed class ProcessRun : IDisposable
     /// </summary>
     public bool Attach(int pid, DateTimeOffset now)
     {
+        // 换一个进程盯之前，先把旧进程的退出订阅退掉。
+        //
+        // 不退的话：上一轮那个进程还没死，用户点「重新找进程」换到新 pid，
+        // 旧进程过一会儿自己退出了，Exited 照样回调，把它的退出码当成**这一轮**的结论。
+        // 那是拿别人的死讯给自己判死刑。
+        DetachProcess();
+
         _supervisor.BeginRun(now);
 
         Process proc;
@@ -180,7 +187,12 @@ public sealed class ProcessRun : IDisposable
     {
         if (_disposed) return;
         _disposed = true;
+        DetachProcess();
+    }
 
+    /// <summary>退掉旧进程的退出订阅并释放句柄。换进程和收尾都要走这一步。</summary>
+    private void DetachProcess()
+    {
         try
         {
             if (_process != null) _process.Exited -= OnExited;
@@ -190,7 +202,15 @@ public sealed class ProcessRun : IDisposable
             // 进程早就不在了，退订失败无所谓。
         }
 
-        _process?.Dispose();
+        try
+        {
+            _process?.Dispose();
+        }
+        catch (Exception)
+        {
+            // 句柄已经没了也一样无所谓。
+        }
+
         _process = null;
     }
 }

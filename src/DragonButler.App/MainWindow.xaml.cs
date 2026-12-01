@@ -139,11 +139,11 @@ public partial class MainWindow : Window
     {
         _real ??= new RealRunSession("真机", new NoChannelPushSink(), RealRunThreshold());
 
-        AttachRealTarget();
+        AttachRealTarget(_real);
 
         UIElement body = RealRunPanel.Build(_real, () =>
         {
-            AttachRealTarget();
+            AttachRealTarget(_real, force: true);
             return _real;
         }, out _realRefresh);
 
@@ -183,20 +183,45 @@ public partial class MainWindow : Window
     }
 
     /// <summary>
-    /// 找一次要盯的进程。找不到就如实说找不到——不许假装盯上了。
+    /// 联调钩子：把「要盯哪个 pid」从环境变量里读出来。
+    /// 只在真机联调时设，产品路径上这两个变量永远是空的。
     /// </summary>
-    private void AttachRealTarget()
+    private static bool TryReadPinnedTarget(out int pid, out string? directory)
     {
-        if (_real == null) return;
-        if (_real.WatchedPid != 0 && !_real.Supervisor.IsDecided) return;
+        pid = 0;
+        directory = null;
 
-        // 联调钩子：真机验证崩溃链时要能指定「盯哪个进程」。
-        // 只在设了环境变量时生效，产品默认路径不受影响。
-        string? pinned = Environment.GetEnvironmentVariable("DRAGONBUTLER_REALRUN_PID");
-        if (!string.IsNullOrWhiteSpace(pinned) && int.TryParse(pinned, out int pinnedPid) && pinnedPid > 0)
+        string? raw = Environment.GetEnvironmentVariable("DRAGONBUTLER_REALRUN_PID");
+        if (string.IsNullOrWhiteSpace(raw) || !int.TryParse(raw, out int parsed) || parsed <= 0) return false;
+
+        string? dirOverride = Environment.GetEnvironmentVariable("DRAGONBUTLER_REALRUN_DIR");
+        pid = parsed;
+        directory = string.IsNullOrWhiteSpace(dirOverride) ? null : dirOverride;
+        return true;
+    }
+
+    /// <summary>
+    /// 找一次要盯的进程。找不到就如实说找不到——不许假装盯上了。
+    ///
+    /// <para>
+    /// 全部找不到时**不换 session**：换掉会把已经攒下的留痕整份丢掉，
+    /// 而用户点「重新找进程盯上」的意图是「再扫一遍」，不是「把账本清了重来」。
+    /// </para>
+    ///
+    /// <paramref name="force"/> 为 true 表示这是用户手动按的按钮：
+    /// 一定要真的重扫一遍并回一句话，哪怕最后扫到的还是同一个进程。
+    /// 自动路径（开卡时）才走「已经盯着就不动」的短路。
+    /// </summary>
+    private static void AttachRealTarget(RealRunSession session, bool force = false)
+    {
+        if (!force && session.WatchedPid != 0 && !session.Supervisor.IsDecided) return;
+
+        // 联调钩子：真机验证时要能指定「盯哪个进程」。
+        // 只在设了钩子时生效，产品默认路径不受影响。
+        if (TryReadPinnedTarget(out int pinnedPid, out string? pinnedDir))
         {
-            string? dirOverride = Environment.GetEnvironmentVariable("DRAGONBUTLER_REALRUN_DIR");
-            _real.Watch(pinnedPid, string.IsNullOrWhiteSpace(dirOverride) ? null : dirOverride, DateTimeOffset.Now);
+            bool ok = session.Watch(pinnedPid, pinnedDir, DateTimeOffset.Now);
+            session.NoteAttach(ok ? $"重新扫过：盯上 pid {pinnedPid}。" : "重新扫过，但没能盯上它：" + session.StartError);
             return;
         }
 
@@ -230,14 +255,24 @@ public partial class MainWindow : Window
             }
         }
 
-        if (pid == 0)
+        int previous = session.WatchedPid;
+        bool wasDecided = session.Supervisor.IsDecided;
+        bool attached = session.Watch(pid, RealRunWatchDirectory, DateTimeOffset.Now);
+        if (!force) return;
+
+        if (attached && pid != 0 && pid == previous && !wasDecided)
         {
-            _real = new RealRunSession("真机", new NoChannelPushSink(), TimeSpan.FromMinutes(30));
-            _real.Watch(-1, RealRunWatchDirectory, DateTimeOffset.Now);
+            // 扫到的还是同一个进程，而且这一轮还没定案：判定机被 Watch 重置了，
+            // 但留痕是从零开始的——把刚才那句「还是它」说清楚，别让人以为出了新事。
+            session.NoteAttach($"重新扫过：还是 pid {pid}，没换。");
             return;
         }
 
-        _real.Watch(pid, RealRunWatchDirectory, DateTimeOffset.Now);
+        session.NoteAttach(attached
+            ? pid == 0
+                ? "重新扫过：启动器现在没在跑，什么都没盯上。等你打开它再点一次。"
+                : $"重新扫过：盯上 pid {pid}。"
+            : "重新扫过，但没能盯上：" + session.StartError);
     }
 
     private void CardDemo_Click(object sender, RoutedEventArgs e)
