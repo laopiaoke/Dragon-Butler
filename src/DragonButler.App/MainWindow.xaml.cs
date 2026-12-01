@@ -1,5 +1,6 @@
 using System;
 using System.Diagnostics;
+using System.Globalization;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
@@ -136,7 +137,7 @@ public partial class MainWindow : Window
 
     private void CardRealRun_Click(object sender, RoutedEventArgs e)
     {
-        _real ??= new RealRunSession("真机", new NoChannelPushSink(), TimeSpan.FromMinutes(30));
+        _real ??= new RealRunSession("真机", new NoChannelPushSink(), RealRunThreshold());
 
         AttachRealTarget();
 
@@ -158,6 +159,28 @@ public partial class MainWindow : Window
     }
 
     private void OnRealChanged() => _realRefresh?.Invoke();
+
+    /// <summary>
+    /// 无进展阈值。默认 30 分钟（产品裁决一）。
+    ///
+    /// <para>
+    /// 联调时可以用 <c>DRAGONBUTLER_REALRUN_THRESHOLD_SECONDS</c> 临时调小——
+    /// 否则验证一次「卡住会喊人」要在电脑前坐半小时。这个钩子只影响真机联调那张卡，
+    /// 产品路径上的默认值一个字都没变。
+    /// </para>
+    /// </summary>
+    private static TimeSpan RealRunThreshold()
+    {
+        string? raw = Environment.GetEnvironmentVariable("DRAGONBUTLER_REALRUN_THRESHOLD_SECONDS");
+        if (!string.IsNullOrWhiteSpace(raw)
+            && double.TryParse(raw, NumberStyles.Float, CultureInfo.InvariantCulture, out double seconds)
+            && seconds > 0)
+        {
+            return TimeSpan.FromSeconds(seconds);
+        }
+
+        return TimeSpan.FromMinutes(30);
+    }
 
     /// <summary>
     /// 找一次要盯的进程。找不到就如实说找不到——不许假装盯上了。
