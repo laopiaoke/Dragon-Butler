@@ -102,8 +102,13 @@ internal static class RealRunPanel
                 : "盯着 " + session.DescribeWatched();
             watching.Foreground = session.StartError != null ? Warn : Secondary;
 
-            bytes.Text = "磁盘上已经 " + session.CurrentBytesText
-                + (session.ExitCode is int code ? $"，进程退出码 {code}" : "");
+            // 没量过磁盘时就别提磁盘——「磁盘上已经 还没量」是一句读不通的话。
+            var parts = new List<string>();
+            if (session.CurrentBytes > 0) parts.Add("磁盘上已经 " + session.CurrentBytesText);
+            if (session.ExitCode is int code) parts.Add($"进程退出码 {code}");
+            bytes.Text = parts.Count == 0
+                ? "这次没有盯磁盘，只盯进程。"
+                : string.Join("，", parts);
 
             RunVerdict? verdict = session.Supervisor.Verdict;
             detail.Text = verdict == null

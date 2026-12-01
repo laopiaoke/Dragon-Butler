@@ -167,6 +167,16 @@ public partial class MainWindow : Window
         if (_real == null) return;
         if (_real.WatchedPid != 0 && !_real.Supervisor.IsDecided) return;
 
+        // 联调钩子：真机验证崩溃链时要能指定「盯哪个进程」。
+        // 只在设了环境变量时生效，产品默认路径不受影响。
+        string? pinned = Environment.GetEnvironmentVariable("DRAGONBUTLER_REALRUN_PID");
+        if (!string.IsNullOrWhiteSpace(pinned) && int.TryParse(pinned, out int pinnedPid) && pinnedPid > 0)
+        {
+            string? dirOverride = Environment.GetEnvironmentVariable("DRAGONBUTLER_REALRUN_DIR");
+            _real.Watch(pinnedPid, string.IsNullOrWhiteSpace(dirOverride) ? null : dirOverride, DateTimeOffset.Now);
+            return;
+        }
+
         int pid = 0;
         foreach (string name in RealRunProcessNames.Split(','))
         {
