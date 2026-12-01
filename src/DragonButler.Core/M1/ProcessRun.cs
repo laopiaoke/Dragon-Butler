@@ -27,6 +27,22 @@ public sealed class ProcessRun : IDisposable
 
     public bool HasProcess => _process != null;
 
+    /// <summary>被盯的进程号。还没启动/没盯上时是 0，写进界面让人能自己核对。</summary>
+    public int Pid
+    {
+        get
+        {
+            try
+            {
+                return _process?.Id ?? 0;
+            }
+            catch (Exception)
+            {
+                return 0;
+            }
+        }
+    }
+
     /// <summary>
     /// 启动一个新进程并开始盯它。返回 false 表示压根没起来（此时判定机已经收到「启动失败」）。
     /// </summary>
@@ -130,17 +146,21 @@ public sealed class ProcessRun : IDisposable
 
     private void OnExited(object? sender, EventArgs e)
     {
-        int code;
+        // 读不到退出码时传 null，而不是塞一个 -1 进去：
+        // 判定机靠「有没有值」区分「程序返回了 -1」和「我们根本读不到」。
+        // 强制结束（Stop-Process -Force）就是读不到的那一类，实测 .NET 也回 -1，
+        // 两者在数值上分不开，只有在信号里留空才说得清。
+        int? code;
         try
         {
-            code = ((Process?)sender)?.ExitCode ?? -1;
+            code = ((Process?)sender)?.ExitCode;
         }
         catch (Exception)
         {
-            code = -1;
+            code = null;
         }
 
-        ExitCode = code;
+        ExitCode = code ?? -1;
         _supervisor.OnSignal(new RunSignal(RunSignalKind.ProcessExit, DateTimeOffset.Now, code), DateTimeOffset.Now);
     }
 
@@ -164,8 +184,60 @@ public sealed class ProcessRun : IDisposable
         return advanced;
     }
 
+    /// <summary>
+    /// 把进程收干净。
+    ///
+    /// <para>
+    /// 先礼后兵：先请求它关主窗，等一会儿；还在就整棵树杀掉。
+    /// BGI 被强杀时有时会把游戏一起带走，有时不会——所以杀完还要再确认一次游戏有没有留下。
+    /// </para>
+    /// </summary>
+    public void Kill()
+    {
+        Process? proc = _process;
+        if (proc == null) return;
+
+        try
+        {
+            if (proc.HasExited) return;
+        }
+        catch (Exception)
+        {
+            return;
+        }
+
+        try
+        {
+            if (proc.CloseMainWindow()) proc.WaitForExit(3000);
+        }
+        catch (Exception)
+        {
+            // 没有主窗、或者已经死了：交给下面的强杀。
+        }
+
+        try
+        {
+            if (!proc.HasExited) proc.Kill(entireProcessTree: true);
+        }
+        catch (Exception)
+        {
+            // 进程已经不在了也算成功。
+        }
+    }
+
     /// <summary>每拍一次墙钟：让判定机有机会看一眼「多久没进展了」。</summary>
     public bool Tick(DateTimeOffset now) => _supervisor.Tick(now);
+
+    /// <summary>
+    /// 把一个非进程类的完成信号喂进去（日志锚点、时长、Webhook）。
+    ///
+    /// <para>
+    /// 单独开这个口子而不是让调用方直接碰判定机：判定机是 internal 的协作面，
+    /// 谁都能往里塞信号的话，「哪个信号源在说话」这件事就没人管了。
+    /// </para>
+    /// </summary>
+    public void FeedSignal(RunSignalKind kind, DateTimeOffset now, int? exitCode = null)
+        => _supervisor.OnSignal(new RunSignal(kind, now, exitCode), now);
 
     public bool IsFinished
     {
