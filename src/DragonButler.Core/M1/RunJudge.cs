@@ -155,10 +155,18 @@ public sealed class RunJudge
 
         if (code != 0)
         {
+            // -1 有两种来源：进程真的返回了 -1，和「我们读不到退出码」。
+            // 后者在强制结束时必然发生（实测 Stop-Process -Force 之后 .NET 回的就是 -1），
+            // 而程序自己返回 -1 极罕见。所以这一档不写「退出码 -1」——
+            // 用户看到那串数字会以为是程序自己报的，而真相是它被人在外面掐掉了。
+            string reason = signal.ExitCode == null || signal.ExitCode == -1
+                ? "进程异常退出，没能拿到退出码（多半是被强制结束的）"
+                : $"进程异常退出，退出码 {code}";
+
             // 非零退出 = 失败，立刻定案。不等的理由：这东西已经不可能跑成了。
             return Decide(
                 RunPhase.Failed,
-                $"进程异常退出，退出码 {code}",
+                reason,
                 signal.At,
                 signal.At,
                 code,

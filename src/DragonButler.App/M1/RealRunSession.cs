@@ -20,6 +20,14 @@ internal sealed class RealRunSession : IDisposable
     private readonly DispatcherTimer _timer;
     private readonly ProcessRun _run;
 
+    /// <summary>盯着 BGI 日志的尾巴，认那个完成锚点。为空表示这次不认日志。</summary>
+    private LogTailProbe? _log;
+
+    /// <summary>完成锚点。命中一次就够了，命中之后不再重复喂信号。</summary>
+    private string _completionPattern = "";
+
+    private bool _completionHit;
+
     public RealRunSession(string title, IPushSink push, TimeSpan noProgressThreshold)
     {
         Title = title;
@@ -69,6 +77,63 @@ internal sealed class RealRunSession : IDisposable
     {
         AttachNote = note;
         Changed?.Invoke();
+    }
+
+    /// <summary>
+    /// 真的把 BGI 跑起来，然后盯它。
+    ///
+    /// <para>
+    /// 和 <see cref="Watch"/> 的分工：Watch 盯一个**已经在跑**的进程（用户自己点的），
+    /// 这里是我们自己开的那一个。两者都挂到同一台判定机上，所以判定规则只有一套。
+    /// </para>
+    ///
+    /// <para>
+    /// 日志尾巴在启动**之前**就把偏移记到当前末尾：BGI 启动时会先把今天的旧日志补写一遍
+    /// （实测启动那几秒会冒出十几行），那些是上一趟的账，不该算进这一趟。
+    /// </para>
+    /// </summary>
+    public bool StartWithPlan(BgiRunPlan plan, DateTimeOffset now)
+    {
+        string? bad = plan.Validate();
+        if (bad != null)
+        {
+            StartError = bad;
+            Changed?.Invoke();
+            return false;
+        }
+
+        _timer.Stop();
+
+        WatchedPid = 0;
+        WatchDirectory = null;
+        StartError = null;
+        AttachNote = null;
+        _completionHit = false;
+        _completionPattern = plan.CompletionPattern ?? "";
+
+        // 先记下日志末尾，再启动：反过来的话，BGI 启动那几秒写的旧账会被当成本趟进展。
+        if (!string.IsNullOrEmpty(plan.LogPath))
+        {
+            _log = new LogTailProbe(plan.LogPath);
+            _log.StartAtEnd();
+        }
+        else
+        {
+            _log = null;
+        }
+
+        bool ok = _run.Start(plan.Executable, plan.Arguments, plan.WorkingDirectory, now);
+        if (!ok)
+        {
+            StartError = Supervisor.Verdict?.Reason ?? "没能把 BetterGI 启动起来。";
+            Changed?.Invoke();
+            return false;
+        }
+
+        WatchedPid = _run.Pid;
+        _timer.Start();
+        Changed?.Invoke();
+        return true;
     }
 
     /// <summary>
@@ -125,6 +190,10 @@ internal sealed class RealRunSession : IDisposable
     {
         DateTimeOffset now = DateTimeOffset.Now;
 
+        // 日志锚点先看：它比进程退出早出现（实测 20:48:47.062 命中，进程 20:48:49.838 才退）。
+        // 先看日志，结论就能在进程还没退的时候就落下，用户不用等到进程收尾。
+        ScanLogForCompletion(now);
+
         if (!string.IsNullOrEmpty(WatchDirectory))
         {
             long reading = DirectorySizeProbe.Measure(WatchDirectory);
@@ -138,6 +207,43 @@ internal sealed class RealRunSession : IDisposable
 
         Changed?.Invoke();
     }
+
+    /// <summary>
+    /// 读一遍日志新行，找那个完成锚点。
+    ///
+    /// <para>
+    /// 只认一次：同一趟里锚点出现两次（补写旧日志之类）也只喂一个信号。
+    /// 喂第二个信号时判定机已经定案，那边会直接把它丢掉，但留痕会多一条噪音。
+    /// </para>
+    /// </summary>
+    private void ScanLogForCompletion(DateTimeOffset now)
+    {
+        if (_log == null || _completionHit || _completionPattern.Length == 0) return;
+        if (Supervisor.IsDecided) return;
+
+        foreach (string line in _log.DrainCompleteLines())
+        {
+            if (!line.Contains(_completionPattern, StringComparison.Ordinal)) continue;
+
+            _completionHit = true;
+            CompletionLine = line;
+            _run.FeedSignal(RunSignalKind.LogPattern, now);
+            return;
+        }
+    }
+
+    /// <summary>
+    /// 命中锚点的那一整行原文，给界面核对用。
+    ///
+    /// <para>
+    /// 界面只写「已跑完」是不够的：用户没法判断程序是不是认错了。把原行贴出来，
+    /// 他自己一眼就能看出这是不是真的那条。
+    /// </para>
+    /// </summary>
+    public string? CompletionLine { get; private set; }
+
+    /// <summary>这次认的锚点原文。界面要把它写出来，否则「认的什么」是个黑盒。</summary>
+    public string CompletionPattern => _completionPattern;
 
     public long CurrentBytes => _run.LastProgressReading ?? 0;
 

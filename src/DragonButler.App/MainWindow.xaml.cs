@@ -100,24 +100,49 @@ public partial class MainWindow : Window
         Top = Math.Max(work.Top + Margin, work.Top + (work.Height - Height) / 2);
     }
 
+    /// <summary>
+    /// 「一条龙」这张卡：真的把 BetterGI 开起来跑一趟。
+    ///
+    /// <para>
+    /// v1.47 之前这里挂的是 <see cref="DemoRun"/>——虚拟时钟推着走、崩溃靠按钮模拟。
+    /// M1R 把它换成真实进程之后，演示那套留着只会让人以为程序在演，所以这张卡直接走真机；
+    /// 想看判定机对三种故障的处置，下面的「真机」卡可以盯任何真实进程。
+    /// </para>
+    /// </summary>
     private void CardDragon_Click(object sender, RoutedEventArgs e)
     {
-        _demo ??= new DemoRun(new NoChannelPushSink(), TimeSpan.FromMinutes(30), DateTimeOffset.Now);
-        _demo.Start();
+        _bgi ??= new BgiRunSession("一条龙", new NoChannelPushSink(), RealRunThreshold());
 
-        UIElement body = DragonRunPanel.Build(_demo, out _dragonRefresh);
+        UIElement body = BgiRunPanel.Build(
+            _bgi,
+            () => BgiRunPlan.For(DragonConfig.Executable, DragonConfig.ConfigName, DateTimeOffset.Now),
+            () =>
+            {
+                DateTimeOffset now = DateTimeOffset.Now;
+                BgiRunPlan plan = BgiRunPlan.For(DragonConfig.Executable, DragonConfig.ConfigName, now);
+                _bgi.StartWith(plan, now);
+                return _bgi;
+            },
+            () => _bgi.Stop("用户点了停下"),
+            out _bgiRefresh);
+
+        _bgi.Changed -= OnBgiChanged;
+        _bgi.Changed += OnBgiChanged;
+
         _manager!.Open(
             "dragon",
             "一条龙",
             body,
-            "M1：判定链、留痕与喊人。按下面的按钮重放三种真实故障形态。");
+            "真的把 BetterGI 开起来跑这条配置。认日志里那一行「一条龙和配置组任务结束」为跑完。");
     }
 
-    /// <summary>一条龙演示的运行对象。整窗生命周期内只建一次，切卡回来还留着上一趟的记录。</summary>
-    private DemoRun? _demo;
+    private void OnBgiChanged() => _bgiRefresh?.Invoke();
+
+    /// <summary>一条龙真跑的运行对象。整窗生命周期内只建一次，切卡回来还留着上一趟的记录。</summary>
+    private BgiRunSession? _bgi;
 
     /// <summary>当前那条一条龙面板的刷新回调。窗口重建时会换成新的。</summary>
-    private Action? _dragonRefresh;
+    private Action? _bgiRefresh;
 
     /// <summary>
     /// 真机联调那一条：盯的是真实的启动器 / 下载进程，读数取自磁盘。
