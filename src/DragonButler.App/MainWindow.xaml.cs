@@ -1,3 +1,6 @@
+using System;
+using System.Diagnostics;
+using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using DragonButler.App.M1;
@@ -114,6 +117,95 @@ public partial class MainWindow : Window
 
     /// <summary>当前那条一条龙面板的刷新回调。窗口重建时会换成新的。</summary>
     private Action? _dragonRefresh;
+
+    /// <summary>
+    /// 真机联调那一条：盯的是真实的启动器 / 下载进程，读数取自磁盘。
+    /// 整窗只建一次——重建 session 会把已攒下的留痕丢掉。
+    /// </summary>
+    private RealRunSession? _real;
+
+    private Action? _realRefresh;
+
+    /// <summary>
+    /// 真机模式盯谁：启动器进程组（HYP*）与它落盘的目录。
+    /// 这两项都要能改——启动器路径将来会变，写死一个路径等于给自己埋一颗雷。
+    /// </summary>
+    private const string RealRunProcessNames = "HYP,launcher";
+
+    private const string RealRunWatchDirectory = @"C:\Program Files\miHoYo Launcher\games\Genshin Impact Game";
+
+    private void CardRealRun_Click(object sender, RoutedEventArgs e)
+    {
+        _real ??= new RealRunSession("真机", new NoChannelPushSink(), TimeSpan.FromMinutes(30));
+
+        AttachRealTarget();
+
+        UIElement body = RealRunPanel.Build(_real, () =>
+        {
+            AttachRealTarget();
+            return _real;
+        }, out _realRefresh);
+
+        // 每秒一拍的重绘：先退订再订，重复开这张卡也只有一个订阅者。
+        _real.Changed -= OnRealChanged;
+        _real.Changed += OnRealChanged;
+
+        _manager!.Open(
+            "real",
+            "真机",
+            body,
+            "盯的是真实进程：进度读数来自磁盘上真实增长的文件字节，判定到哪一步都是事实。");
+    }
+
+    private void OnRealChanged() => _realRefresh?.Invoke();
+
+    /// <summary>
+    /// 找一次要盯的进程。找不到就如实说找不到——不许假装盯上了。
+    /// </summary>
+    private void AttachRealTarget()
+    {
+        if (_real == null) return;
+        if (_real.WatchedPid != 0 && !_real.Supervisor.IsDecided) return;
+
+        int pid = 0;
+        foreach (string name in RealRunProcessNames.Split(','))
+        {
+            Process? found = Process.GetProcessesByName(name.Trim())
+                .Where(p => p.MainWindowHandle != IntPtr.Zero)
+                .OrderByDescending(p => p.WorkingSet64)
+                .FirstOrDefault();
+            if (found != null)
+            {
+                pid = found.Id;
+                break;
+            }
+        }
+
+        if (pid == 0)
+        {
+            // 没有窗口的那个（HYPHelper 之类）也可能是干活的那个，退一步按内存挑最大的。
+            foreach (string name in RealRunProcessNames.Split(','))
+            {
+                Process? found = Process.GetProcessesByName(name.Trim())
+                    .OrderByDescending(p => p.WorkingSet64)
+                    .FirstOrDefault();
+                if (found != null)
+                {
+                    pid = found.Id;
+                    break;
+                }
+            }
+        }
+
+        if (pid == 0)
+        {
+            _real = new RealRunSession("真机", new NoChannelPushSink(), TimeSpan.FromMinutes(30));
+            _real.Watch(-1, RealRunWatchDirectory, DateTimeOffset.Now);
+            return;
+        }
+
+        _real.Watch(pid, RealRunWatchDirectory, DateTimeOffset.Now);
+    }
 
     private void CardDemo_Click(object sender, RoutedEventArgs e)
         => _manager!.Open(
