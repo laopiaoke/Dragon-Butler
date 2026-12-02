@@ -186,4 +186,20 @@ public sealed class RunSupervisorTests
         Assert.True(RunSupervisor.ShouldTellRestart(lastRunCrashed: true, completedToday: 0));
         Assert.Contains("第 1 个工具", RunSupervisor.DescribeRestart(null), StringComparison.Ordinal);
     }
+
+    [Fact]
+    public void 用户停下不写进喊人记录()
+    {
+        var sink = new RecordingSink();
+        RunSupervisor sup = Running(sink);
+
+        sup.Abort("用户点了停下", T0.AddSeconds(30));
+
+        // 停下的记录只在留痕里；「喊人记录」是「该喊你却没喊到」那一栏，
+        // 把自己的操作写进去，界面看上去就像出了事。
+        Assert.Equal(RunPhase.Stopped, sup.Phase);
+        Assert.Empty(sup.Notifications.Records);
+        Assert.Empty(sink.Sent);
+        Assert.Contains(sup.Records, r => r.Phase == RunPhase.Stopped);
+    }
 }
