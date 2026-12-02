@@ -10,6 +10,12 @@
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <EnableNETAnalyzers>true</EnableNETAnalyzers>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <!-- v2 / T0：输出包需要一个可读的版本号。不跟踪 v1 的 1.x，
+         这是另一个产品，从 0.1 起数。 -->
+    <Version>0.1.0</Version>
+    <FileVersion>0.1.0.0</FileVersion>
+    <AssemblyVersion>0.1.0.0</AssemblyVersion>
+    <Product>DragonButler v2</Product>
   </PropertyGroup>
 
   <ItemGroup>

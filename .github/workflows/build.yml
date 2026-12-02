@@ -201,6 +201,80 @@ jobs:
           if ($expect -ne $base) { throw "版本对不上：tag 是 $tag（基准 $base），csproj 是 $ver（对应 $expect）" }
           Write-Host "OK · tag $tag 与 csproj $ver 一致"
 
+  # v2 / T0：每次改动合进 main 就要有一个「点一下就能下载、下载完就能双击」的包。
+  # 这是产物，不是发布：不打 tag、不建 Release，只在这次 run 的 Artifacts 里挂着。
+  # 正式版得等用户说「上传正式版」——那一步走下面那个 release job。
+  v2-package:
+    name: v2 程序包（可下载）
+    needs: verify
+    if: >-
+      github.ref == 'refs/heads/main'
+      || startsWith(github.ref, 'refs/tags/v')
+      || github.event_name == 'workflow_dispatch'
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - name: 检出
+        uses: actions/checkout@v7
+
+      - name: 安装 .NET 8
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: 打包 v2
+        shell: pwsh
+        run: |
+          Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force -ErrorAction SilentlyContinue
+          ./scripts/package-v2.ps1
+
+      # 「打包不完整导致用户打不开」这件事必须在 CI 里就挡住，
+      # 不能等用户下载完双击没反应才反过来说。
+      - name: 校验包能打开
+        shell: pwsh
+        run: |
+          $dirs = @(Get-ChildItem "发布\v2" -Directory)
+          if ($dirs.Count -ne 1) { throw "应产出一个目录，实际 $($dirs.Count)" }
+          $exe = Join-Path $dirs[0].FullName 'DragonButler.App.exe'
+          if (-not (Test-Path $exe)) { throw "包里没有 DragonButler.App.exe：$($dirs[0].FullName)" }
+          $guide = Join-Path $dirs[0].FullName '怎么用.txt'
+          if (-not (Test-Path $guide)) { throw "包里没有 怎么用.txt" }
+          $zips = @(Get-ChildItem "发布\v2\*.zip")
+          if ($zips.Count -ne 1) { throw "应产出一个 zip，实际 $($zips.Count)" }
+          $mb = '{0:N1}' -f ((Get-Item $exe).Length / 1MB)
+          Write-Host "OK · $($dirs[0].Name) · exe $mb MB · 说明 $((Get-Item $guide).Length) 字节"
+
+      - name: 保存 v2 程序包（14 天）
+        uses: actions/upload-artifact@v7
+        with:
+          name: dragonbutler-v2-${{ github.run_number }}
+          path: |
+            发布/v2/*.zip
+            发布/v2/*/*.exe
+            发布/v2/*/怎么用.txt
+          retention-days: 14
+          if-no-files-found: error
+
+      - name: 在摘要里写清怎么下载
+        shell: pwsh
+        run: |
+          $dirs = @(Get-ChildItem "发布\v2" -Directory)
+          $zip  = @(Get-ChildItem "发布\v2\*.zip")[0]
+          $lines = @(
+            '## 这次的程序包',
+            '',
+            '在本次运行的 Artifacts 区（本页最下面）下载 **dragonbutler-v2-${{ github.run_number }}**。',
+            '',
+            '- 解压后双击 `DragonButler.App.exe`',
+            '- 不用装 .NET，不用管理员权限',
+            '- 包内 `怎么用.txt` 是完整操作说明',
+            '',
+            "包名：``$($zip.Name)``（$('{0:N1}' -f ($zip.Length / 1MB)) MB）",
+            '',
+            '**这不是正式版**：没打 tag、没进 Releases。'
+          )
+          $lines | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+
   release:
     name: 打包与发布
     needs: verify
