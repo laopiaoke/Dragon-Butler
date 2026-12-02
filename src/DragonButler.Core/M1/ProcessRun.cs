@@ -45,10 +45,20 @@ public sealed class ProcessRun : IDisposable
 
     /// <summary>
     /// 启动一个新进程并开始盯它。返回 false 表示压根没起来（此时判定机已经收到「启动失败」）。
+    ///
+    /// <para>
+    /// <paramref name="note"/> 是「谁按下的开始」，会作为第一条留痕写下来。
+    /// 定时到点自己跑的那一趟，就靠这一行和手动点的区分开。
+    /// </para>
     /// </summary>
-    public bool Start(string fileName, string arguments, string? workingDirectory, DateTimeOffset now)
+    public bool Start(
+        string fileName,
+        string arguments,
+        string? workingDirectory,
+        DateTimeOffset now,
+        string? note = null)
     {
-        _supervisor.BeginRun(now);
+        _supervisor.BeginRun(now, note);
 
         ProcessStartInfo psi = new(fileName)
         {

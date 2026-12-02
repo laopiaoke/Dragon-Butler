@@ -1,0 +1,155 @@
+using System;
+using System.Windows;
+using System.Windows.Controls;
+using DragonButler.App.M1;
+using DragonButler.Core;
+using DragonButler.Core.M1;
+
+namespace DragonButler.App;
+
+/// <summary>
+/// 启动器里与「定时启动」有关的那部分。
+///
+/// <para>
+/// 从 <c>MainWindow.xaml.cs</c> 拆出来，理由同 <c>MainWindow.RealRun.cs</c>：
+/// 那个文件已经接近 20 KB 的闸门上限，而定时这一块自成一段，
+/// 放在一起看反而更难找。
+/// </para>
+/// </summary>
+public partial class MainWindow
+{
+    /// <summary>定时的表。整窗生命周期内只建一次，切卡回来还接着算。</summary>
+    private ScheduleRunner? _schedule;
+
+    /// <summary>定时那一块的刷新回调。窗口重建时会换成新的。</summary>
+    private Action? _scheduleRefresh;
+
+    /// <summary>一条龙真跑的运行对象。整窗生命周期内只建一次，切卡回来还留着上一趟的记录。</summary>
+    private BgiRunSession? _bgi;
+
+    /// <summary>当前那条一条龙面板的刷新回调。窗口重建时会换成新的。</summary>
+    private Action? _bgiRefresh;
+
+    /// <summary>
+    /// 「一条龙」这张卡：真的把 BetterGI 开起来跑一趟，外加「每天几点跑」。
+    ///
+    /// <para>
+    /// 定时那一块放在同一个窗口里，因为它跑的就是这条一条龙——分开放的话，
+    /// 用户设完时间还得跳到别处去确认「下次几点」。
+    /// </para>
+    /// </summary>
+    private void CardDragon_Click(object sender, RoutedEventArgs e)
+    {
+        _bgi ??= new BgiRunSession("一条龙", new NoChannelPushSink(), DragonThreshold(_store.Load()));
+        BgiRunSession session = _bgi;
+
+        var host = new StackPanel();
+        host.Children.Add(BgiRunPanel.Build(
+            session,
+            () => BgiRunPlan.For(DragonConfig.Executable, DragonConfig.ConfigName, DateTimeOffset.Now),
+            () =>
+            {
+                DateTimeOffset now = DateTimeOffset.Now;
+                BgiRunPlan plan = BgiRunPlan.For(DragonConfig.Executable, DragonConfig.ConfigName, now);
+                session.StartWith(plan, now);
+                return session;
+            },
+            () => session.Stop("用户点了停下"),
+            out _bgiRefresh));
+
+        host.Children.Add(BuildScheduleSection());
+
+        session.Changed -= OnBgiChanged;
+        session.Changed += OnBgiChanged;
+
+        EnsureSchedule();
+
+        _manager!.Open(
+            "dragon",
+            "一条龙",
+            host,
+            "真的把 BetterGI 开起来跑这条配置。认日志里那一行「一条龙和配置组任务结束」为跑完。");
+    }
+
+    private void OnBgiChanged() => _bgiRefresh?.Invoke();
+
+    /// <summary>
+    /// 拿到（必要时建出）定时器，并把「到点开跑」这条链接上。
+    ///
+    /// <para>
+    /// 到点做的事和手动点「开始跑」走的是同一个入口 <see cref="StartDragonBySchedule"/>，
+    /// 区别只有一条：留痕里多一行「定时触发」。两套流程会长出两种行为，
+    /// 而这正是定时功能最容易被做坏的地方。
+    /// </para>
+    /// </summary>
+    private ScheduleRunner EnsureSchedule()
+    {
+        if (_schedule != null) return _schedule;
+
+        _schedule = new ScheduleRunner(_store);
+
+        // 到点那一刻「忙不忙」问的是真事：上一趟还在跑就不许再开一趟，
+        // 两趟同时开会在同一台判定机上互相覆盖留痕。
+        _schedule.BusyCheck = () => _bgi?.IsRunning == true;
+
+        _schedule.Fire += StartDragonBySchedule;
+
+        _schedule.Skipped += message =>
+        {
+            SchedulePanel.Note(message);
+            _scheduleRefresh?.Invoke();
+        };
+
+        _schedule.Changed += () => _scheduleRefresh?.Invoke();
+        _schedule.Start();
+
+        return _schedule;
+    }
+
+    /// <summary>
+    /// 定时到点，开一趟。
+    ///
+    /// <para>
+    /// 这里不新建运行对象：如果用户之前手动跑过，那一份留痕应该被新的一趟覆盖而不是
+    /// 换成另一个对象——否则界面上会同时存在两条时间线。
+    /// </para>
+    /// </summary>
+    private void StartDragonBySchedule()
+    {
+        DateTimeOffset now = DateTimeOffset.Now;
+        _bgi ??= new BgiRunSession("一条龙", new NoChannelPushSink(), DragonThreshold(_store.Load()));
+
+        if (_bgi.IsRunning)
+        {
+            // 记完必须重画。这里以前直接 return，于是那句话留在了内存里，
+            // 界面上还是「还没有记录」——用户看到的和程序知道的不是一回事。
+            SchedulePanel.Note("到点了，但上一趟还在跑，这一轮跳过。");
+            _scheduleRefresh?.Invoke();
+            return;
+        }
+
+        BgiRunPlan plan = BgiRunPlan.For(DragonConfig.Executable, DragonConfig.ConfigName, now);
+        string note = $"定时触发：每天 {DailySchedule.Format(_schedule!.Schedule.Time)}";
+
+        bool ok = _bgi.StartWith(plan, now, note);
+        SchedulePanel.Note(ok
+            ? $"到点了，已经开始跑（{note}）。"
+            : $"到点了，但没能开起来：{_bgi.StartError ?? "原因见窗口里那一行"}。");
+
+        _bgiRefresh?.Invoke();
+        _scheduleRefresh?.Invoke();
+    }
+
+    /// <summary>造出「定时启动」那一块，并把它接进当前的刷新链。</summary>
+    private UIElement BuildScheduleSection()
+    {
+        ScheduleRunner runner = EnsureSchedule();
+        UIElement section = SchedulePanel.Build(runner, out Action refresh);
+        _scheduleRefresh = () =>
+        {
+            refresh();
+            _bgiRefresh?.Invoke();
+        };
+        return section;
+    }
+}
