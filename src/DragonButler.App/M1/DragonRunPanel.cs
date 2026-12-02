@@ -172,7 +172,8 @@ internal static class DragonRunPanel
         RunPhase.WaitingAfterExit => ("运行中 · 进程已退出，等完成信号", Warn),
         RunPhase.Succeeded => ("已完成", Good),
         RunPhase.Failed => ("已失败", Bad),
-        RunPhase.NoProgress => ("没进展 · 已喊过一次", Warn),
+        RunPhase.NoProgress => ("卡住不动了 · 已经喊过你一次", Warn),
+        RunPhase.Stopped => ("已停止", Secondary),
         _ => ("未知", Secondary),
     };
 

@@ -111,7 +111,7 @@ public partial class MainWindow : Window
     /// </summary>
     private void CardDragon_Click(object sender, RoutedEventArgs e)
     {
-        _bgi ??= new BgiRunSession("一条龙", new NoChannelPushSink(), RealRunThreshold());
+        _bgi ??= new BgiRunSession("一条龙", new NoChannelPushSink(), DragonThreshold(_store.Load()));
 
         UIElement body = BgiRunPanel.Build(
             _bgi,
@@ -256,6 +256,113 @@ public partial class MainWindow : Window
             Foreground = new System.Windows.Media.SolidColorBrush(
                 System.Windows.Media.Color.FromRgb(0x6E, 0x74, 0x7E)),
         });
+
+        // v2 / R1：「卡住」判据放在这里。用户要能看见、能改，并且知道它看的是什么。
+        panel.Children.Add(new TextBlock
+        {
+            Text = "多久没动静算卡住",
+            Style = (Style)Application.Current.FindResource("FeatureWindowText"),
+            FontSize = 13,
+            FontWeight = FontWeights.SemiBold,
+            Margin = new Thickness(0, 20, 0, 0),
+        });
+
+        panel.Children.Add(new TextBlock
+        {
+            Text = "一条龙跑起来之后，管家会盯着两份日志有没有新内容。"
+                 + "两份都长时间不写，就认为它卡住了，界面上写「卡住不动了」，"
+                 + "并在留痕里记一条。"
+                 + "\n\n为什么不看 CPU：BetterGI 在等游戏进场的时候 CPU 能占到一百多到四百多，"
+                 + "拿「CPU 很低」当卡住判据，正常跑的时候反而永远不报。",
+            Style = (Style)Application.Current.FindResource("FeatureWindowText"),
+            FontSize = 11,
+            LineHeight = 18,
+            Margin = new Thickness(0, 6, 0, 0),
+            TextWrapping = TextWrapping.Wrap,
+            Foreground = new System.Windows.Media.SolidColorBrush(
+                System.Windows.Media.Color.FromRgb(0x8A, 0x8F, 0x99)),
+        });
+
+        ShellSettings current = _store.Load();
+
+        var threshold = new TextBox
+        {
+            Text = ShellSettings.ClampNoProgressMinutes(current.NoProgressMinutes)
+                .ToString(System.Globalization.CultureInfo.InvariantCulture),
+            Width = 56,
+            Height = 28,
+            Margin = new Thickness(0, 10, 0, 0),
+            FontSize = 12,
+            HorizontalAlignment = HorizontalAlignment.Left,
+            TextAlignment = TextAlignment.Center,
+            Background = new System.Windows.Media.SolidColorBrush(
+                System.Windows.Media.Color.FromRgb(0x22, 0x2A, 0x35)),
+            Foreground = new System.Windows.Media.SolidColorBrush(
+                System.Windows.Media.Color.FromRgb(0xE8, 0xED, 0xF4)),
+            BorderBrush = new System.Windows.Media.SolidColorBrush(
+                System.Windows.Media.Color.FromRgb(0x35, 0x3F, 0x4D)),
+        };
+        System.Windows.Automation.AutomationProperties.SetAutomationId(threshold, "Settings_NoProgressMinutes");
+        System.Windows.Automation.AutomationProperties.SetName(threshold, "多久没动静算卡住（分钟）");
+
+        var thresholdRow = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Margin = new Thickness(0, 0, 0, 0),
+        };
+        thresholdRow.Children.Add(threshold);
+        thresholdRow.Children.Add(new TextBlock
+        {
+            Text = "分钟（1–60，默认 10）",
+            Style = (Style)Application.Current.FindResource("FeatureWindowText"),
+            FontSize = 11,
+            VerticalAlignment = VerticalAlignment.Center,
+            Margin = new Thickness(8, 0, 0, 0),
+            Foreground = new System.Windows.Media.SolidColorBrush(
+                System.Windows.Media.Color.FromRgb(0x6E, 0x74, 0x7E)),
+        });
+        panel.Children.Add(thresholdRow);
+
+        var hint = new TextBlock
+        {
+            Text = "改完按回车或点到别处就记住了。",
+            Style = (Style)Application.Current.FindResource("FeatureWindowText"),
+            FontSize = 10.5,
+            Margin = new Thickness(0, 6, 0, 0),
+            Foreground = new System.Windows.Media.SolidColorBrush(
+                System.Windows.Media.Color.FromRgb(0x6E, 0x74, 0x7E)),
+        };
+        System.Windows.Automation.AutomationProperties.SetAutomationId(hint, "Settings_NoProgressHint");
+        panel.Children.Add(hint);
+
+        void Commit()
+        {
+            string raw = threshold.Text.Trim();
+            if (!int.TryParse(raw, out int minutes))
+            {
+                hint.Text = "得填一个整数分钟数，已经按原来那个值留着。";
+                threshold.Text = ShellSettings
+                    .ClampNoProgressMinutes(_store.Load().NoProgressMinutes)
+                    .ToString(System.Globalization.CultureInfo.InvariantCulture);
+                return;
+            }
+
+            int clamped = ShellSettings.ClampNoProgressMinutes(minutes);
+            ShellSettings s = _store.Load();
+            s.NoProgressMinutes = clamped;
+            _store.Save(s);
+
+            threshold.Text = clamped.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            hint.Text = clamped == minutes
+                ? $"记住了：{clamped} 分钟没动静就算卡住。下一趟生效。"
+                : $"填的 {minutes} 超出范围，已按 {clamped} 分钟记下。下一趟生效。";
+        }
+
+        threshold.LostFocus += (_, _) => Commit();
+        threshold.KeyDown += (_, e) =>
+        {
+            if (e.Key == System.Windows.Input.Key.Enter) Commit();
+        };
 
         return panel;
     }

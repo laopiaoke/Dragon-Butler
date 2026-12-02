@@ -23,6 +23,26 @@ public sealed class ShellSettings
 
     /// <summary>效率模式下功能窗是否跟着启动器走。默认开。</summary>
     public bool FollowLauncher { get; set; } = true;
+
+    /// <summary>
+    /// 多久没有任何动静算「卡住不动了」，单位分钟。
+    ///
+    /// <para>
+    /// 默认 10 分钟：一趟正常的一条龙只要一分钟出头（实测 77 秒），十分钟纹丝不动
+    /// 基本就是真卡了。判据只看两份日志有没有新内容，不看 CPU——BGI 等游戏进场时
+    /// CPU 能到 150%–470%，拿它当判据永远不会报。
+    /// </para>
+    ///
+    /// <para>允许范围 1–60；越界一律夹回范围内，不让一个手滑的 0 把判定变成永远在喊。</para>
+    /// </summary>
+    public int NoProgressMinutes { get; set; } = DefaultNoProgressMinutes;
+
+    /// <summary>「卡住」判据的默认值。</summary>
+    public const int DefaultNoProgressMinutes = 10;
+
+    /// <summary>把设置里的分钟数收进合法范围。</summary>
+    public static int ClampNoProgressMinutes(int minutes)
+        => minutes < 1 ? 1 : minutes > 60 ? 60 : minutes;
 }
 
 /// <summary>
