@@ -42,6 +42,13 @@ internal static class BgiRunPanel
         AutomationProperties.SetAutomationId(state, "Bgi_StateText");
         host.Children.Add(state);
 
+        // 「跑了多久」是运行中最常被问的一句。放在状态下面一行，
+        // 跑着的时候每秒跟着走，停下之后停在结束那一刻不动。
+        TextBlock elapsed = Line("", 11, Secondary);
+        elapsed.Margin = new Thickness(0, 3, 0, 0);
+        AutomationProperties.SetAutomationId(elapsed, "Bgi_ElapsedText");
+        host.Children.Add(elapsed);
+
         // 上一趟没跑成时挂在这里的那条橙字。产品裁决 4：行为不改（照样从头跑），但必须说清楚，
         // 否则用户以为自己点的是「继续上次没跑完的那一半」。
         var restartNote = new Border
@@ -123,6 +130,9 @@ internal static class BgiRunPanel
             state.Text = text;
             state.Foreground = brush;
 
+            elapsed.Text = DescribeElapsed(session);
+            elapsed.Foreground = Secondary;
+
             BgiRunPlan current = session.CurrentPlan;
             // 没跑过的时候也要说清楚「按下去会发生什么」。等到跑起来才写，
             // 用户就是在盲按——他没法在动手之前核对这个程序到底会不会去开 BetterGI。
@@ -150,7 +160,9 @@ internal static class BgiRunPanel
                 : "认定依据：" + session.CompletionLine;
 
             threshold.Text =
-                $"没有进展超过 {Describe(session.Supervisor.NoProgressThreshold)} 就喊你一次。"
+                $"没有进展超过 {Describe(session.Supervisor.NoProgressThreshold)} 就喊你一次"
+                + "（只看日志有没有新内容，不看 CPU——BGI 等游戏进场时 CPU 能到几百，"
+                + "拿它当判据永远不会报）。"
                 + "一条龙跑起来之后日志常常几分钟不写一行，所以「没进展」不等于「卡住了」，"
                 + "它只是提醒你过来看一眼。";
 
@@ -202,6 +214,30 @@ internal static class BgiRunPanel
         => span.TotalMinutes >= 1
             ? $"{span.TotalMinutes:F0} 分钟"
             : $"{span.TotalSeconds:F0} 秒";
+
+    /// <summary>
+    /// 「已经跑了 M 分 S 秒」这一行。
+    ///
+    /// <para>
+    /// 没跑过就说还没开始；跑完了停住不再涨，并说清是从几点跑到几点——
+    /// 用户回头看截图时，一个静止的「2 分 17 秒」比一个还在跳的数字有用得多。
+    /// </para>
+    /// </summary>
+    private static string DescribeElapsed(BgiRunSession session)
+    {
+        if (!session.HasStarted) return "还没开始跑。";
+
+        TimeSpan span = session.Supervisor.Elapsed(DateTimeOffset.Now);
+        string duration = span.TotalMinutes >= 1
+            ? $"{(int)span.TotalMinutes} 分 {span.Seconds} 秒"
+            : $"{Math.Max(0, (int)span.TotalSeconds)} 秒";
+
+        if (!session.Supervisor.IsDecided) return $"已经跑了 {duration}。";
+
+        DateTimeOffset start = session.Supervisor.StartedAt;
+        DateTimeOffset end = session.Supervisor.EndedAt;
+        return $"这一趟跑了 {duration}（{start:HH:mm:ss} 到 {end:HH:mm:ss}）。";
+    }
 
     private static string Stamp(RunRecord record)
     {

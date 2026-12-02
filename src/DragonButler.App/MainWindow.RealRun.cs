@@ -83,6 +83,27 @@ public partial class MainWindow
     }
 
     /// <summary>
+    /// 一条龙那张卡用的「卡住」阈值：读设置里那一项（默认 10 分钟）。
+    ///
+    /// <para>
+    /// 与环境变量分开：留 <c>DRAGONBUTLER_REALRUN_THRESHOLD_SECONDS</c> 是给真机卡联调用的，
+    /// 它要能秒级触发才测得动；用户面这一项走设置，最小 1 分钟，免得手滑成 0 之后一直在喊。
+    /// </para>
+    /// </summary>
+    private TimeSpan DragonThreshold(ShellSettings settings)
+    {
+        string? raw = Environment.GetEnvironmentVariable("DRAGONBUTLER_DRAGON_THRESHOLD_SECONDS");
+        if (!string.IsNullOrWhiteSpace(raw)
+            && double.TryParse(raw, NumberStyles.Float, CultureInfo.InvariantCulture, out double seconds)
+            && seconds > 0)
+        {
+            return TimeSpan.FromSeconds(seconds);
+        }
+
+        return TimeSpan.FromMinutes(ShellSettings.ClampNoProgressMinutes(settings.NoProgressMinutes));
+    }
+
+    /// <summary>
     /// 联调钩子：把「要盯哪个 pid」从环境变量里读出来。
     /// 只在真机联调时设，产品路径上这两个变量永远是空的。
     /// </summary>

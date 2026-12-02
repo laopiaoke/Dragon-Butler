@@ -40,6 +40,15 @@ public sealed class RunSupervisor
 
     public bool IsDecided => _judge.IsDecided;
 
+    /// <summary>这一趟什么时候开始的。界面用它写「从几点跑到几点」。</summary>
+    public DateTimeOffset StartedAt => _judge.StartedAt;
+
+    /// <summary>这一趟什么时候落定的；没落定是 default。</summary>
+    public DateTimeOffset EndedAt => _judge.EndedAt;
+
+    /// <summary>已经跑了多久。落定之后停在落定那一刻。</summary>
+    public TimeSpan Elapsed(DateTimeOffset now) => _judge.Elapsed(now);
+
     public IReadOnlyList<RunRecord> Records => _judge.Records;
 
     public NotifyLedger Notifications => _ledger;
@@ -117,10 +126,11 @@ public sealed class RunSupervisor
     /// <summary>用户点了停止。</summary>
     public void Abort(string reason, DateTimeOffset now)
     {
-        if (_judge.Abort(reason, now) != null)
-        {
-            _ledger.Record("用户停止", NotifyOutcome.Sent, reason, now);
-        }
+        // 这里<b>不</b>往通知账本里记。那本账是「有没有该喊人却喊不到」的账，
+        // 用户自己按的停止不是喊人：记进去之后，界面「喊人记录」里会冒出
+        // 一条「用户停止 · 用户点了停下」，看起来像出了事，实际是他自己的操作。
+        // 停止本身照样进留痕（RunJudge.Abort → Record），那一栏才是记录发生了什么的地方。
+        _judge.Abort(reason, now);
     }
 
     /// <summary>

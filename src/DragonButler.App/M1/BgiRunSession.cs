@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
@@ -24,6 +25,16 @@ internal sealed class BgiRunSession : IDisposable
     private LogTailProbe? _log;
     private string _completionPattern = "";
     private bool _completionHit;
+
+    /// <summary>
+    /// 游戏自己那份 output_log.txt，用来当「活儿还在动」的细粒度证据。
+    ///
+    /// <para>
+    /// BGI 的日志在执行任务的几分钟里一行都不写，只盯它的话「正常跑」和「卡死」长得一样。
+    /// 这份日志在游玩期间一直在写，正好补上那段空白。读不到就当没有，不影响判定。
+    /// </para>
+    /// </summary>
+    private GrowingFileProbe? _gameLog;
 
     /// <summary>
     /// 开跑之前游戏是不是已经开着。
@@ -88,6 +99,15 @@ internal sealed class BgiRunSession : IDisposable
     /// <summary>收尾时关掉的游戏进程名。与 BGI 自己拉起来的那个一致。</summary>
     private static readonly string[] GameProcessNames = { "YuanShen", "GenshinImpact" };
 
+    /// <summary>
+    /// 游戏自己写的运行日志。原神这份从启动写到退出，是比 BGI 日志细得多的进展证据。
+    /// 路径按官方安装位置写死，读不到就退化成一个永远返回 0 的探针。
+    /// </summary>
+    private static string GameLogPath =>
+        Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
+            "AppData", "LocalLow", "miHoYo", "原神", "output_log.txt");
+
     /// <summary>界面显示的日志文件名。完整路径太长，会把一行撑爆。</summary>
     public string LogNameForUser
     {
@@ -147,6 +167,10 @@ internal sealed class BgiRunSession : IDisposable
             _log = null;
         }
 
+        // 游戏日志也从当前长度起算，理由同 BGI 日志：上一次运行留下的内容不是这一趟的进展。
+        _gameLog = new GrowingFileProbe(GameLogPath);
+        _gameLog.StartAtCurrent();
+
         bool ok = _run.Start(plan.Executable, plan.Arguments, plan.WorkingDirectory, now);
         if (!ok)
         {
@@ -177,6 +201,12 @@ internal sealed class BgiRunSession : IDisposable
         _timer.Stop();
         Supervisor.Abort(reason, DateTimeOffset.Now);
         _run.Kill();
+
+        // v2 / R1：停下也要收干净。以前这里只杀 BGI，游戏会留在前台占显卡——
+        // 用户按停止的时候人就在电脑前，屏幕上还亮着游戏等于没停。
+        // 清场规矩与跑完一致：只在「开跑前游戏没在跑」时才关。
+        CleanUpGame();
+
         Changed?.Invoke();
     }
 
@@ -201,10 +231,28 @@ internal sealed class BgiRunSession : IDisposable
 
     private void ScanLogForCompletion(DateTimeOffset now)
     {
-        if (_log == null || _completionHit || _completionPattern.Length == 0) return;
+        // 两个进展源都看：BGI 日志有新行、或者游戏日志在长，都算「活儿还在动」。
+        // 只看 BGI 日志会漏掉整段执行期（实测那几分钟它一行都不写）。
+        bool grew = false;
+
+        if (_log != null && !Supervisor.IsDecided)
+        {
+            IReadOnlyList<string> lines = _log.DrainCompleteLines();
+            if (lines.Count > 0) grew = true;
+            CheckPattern(lines, now);
+        }
+
+        if (_gameLog != null && _gameLog.Grew()) grew = true;
+
+        if (grew && !Supervisor.IsDecided) _run.FeedSignal(RunSignalKind.Progress, now);
+    }
+
+    private void CheckPattern(IReadOnlyList<string> lines, DateTimeOffset now)
+    {
+        if (lines.Count == 0 || _completionHit || _completionPattern.Length == 0) return;
         if (Supervisor.IsDecided) return;
 
-        foreach (string line in _log.DrainCompleteLines())
+        foreach (string line in lines)
         {
             if (!line.Contains(_completionPattern, StringComparison.Ordinal)) continue;
 

@@ -21,6 +21,8 @@ public sealed class RunJudge
     private readonly List<RunRecord> _records = new();
 
     private RunPhase _phase = RunPhase.Idle;
+    private DateTimeOffset _startedAt;
+    private DateTimeOffset _endedAt;
     private DateTimeOffset _lastProgressAt;
     private bool _noProgressAlerted;
     private RunVerdict? _verdict;
@@ -61,6 +63,37 @@ public sealed class RunJudge
         get { lock (_gate) return _noProgressAlertCount; }
     }
 
+    /// <summary>这一趟什么时候开始的（BeginLaunch 的时刻）。没跑过是 default。</summary>
+    public DateTimeOffset StartedAt
+    {
+        get { lock (_gate) return _startedAt; }
+    }
+
+    /// <summary>这一趟什么时候落定的。没落定是 default。</summary>
+    public DateTimeOffset EndedAt
+    {
+        get { lock (_gate) return _endedAt; }
+    }
+
+    /// <summary>
+    /// 已经跑了多久：落定了就量到落定那一刻，没落定就量到 <paramref name="now"/>。
+    ///
+    /// <para>
+    /// 时间由调用方传进来，和这个类里其它地方一致——判定机不看系统时钟，
+    /// 否则「跑了 3 分 20 秒」这类断言只能靠睡真实时间。
+    /// </para>
+    /// </summary>
+    public TimeSpan Elapsed(DateTimeOffset now)
+    {
+        lock (_gate)
+        {
+            if (_startedAt == default) return TimeSpan.Zero;
+            DateTimeOffset end = _endedAt != default ? _endedAt : now;
+            TimeSpan span = end - _startedAt;
+            return span < TimeSpan.Zero ? TimeSpan.Zero : span;
+        }
+    }
+
     /// <summary>只读快照，按时间顺序。</summary>
     public IReadOnlyList<RunRecord> Records
     {
@@ -73,6 +106,8 @@ public sealed class RunJudge
         lock (_gate)
         {
             _phase = RunPhase.Launching;
+            _startedAt = now;
+            _endedAt = default;
             _lastProgressAt = now;
             _noProgressAlerted = false;
             _noProgressAlertCount = 0;
@@ -221,15 +256,20 @@ public sealed class RunJudge
     }
 
     /// <summary>
-    /// 人工终止（用户点了停止）。不是失败，但也不是成功——记一条，落定成失败态，
-    /// 因为没有「跑完」这件事发生。
+    /// 人工终止（用户点了停止）。
+    ///
+    /// <para>
+    /// 落定成 <see cref="RunPhase.Stopped"/>，不是 <see cref="RunPhase.Failed"/>。
+    /// 以前这里判失败，界面就会写「已失败」——用户明明是自己按的停止，却被告知跑砸了；
+    /// 而且失败会触发下一趟的橙色重跑提示，等于替他记了一笔他没犯的错。
+    /// </para>
     /// </summary>
     public RunVerdict? Abort(string reason, DateTimeOffset now)
     {
         lock (_gate)
         {
             if (_verdict != null) return null;
-            return Decide(RunPhase.Failed, reason, now, now, null, null);
+            return Decide(RunPhase.Stopped, reason, now, now, null, null);
         }
     }
 
@@ -244,6 +284,7 @@ public sealed class RunJudge
         var verdict = new RunVerdict(phase, reason, decidedAt, exitCode, fromSignal);
         _verdict = verdict;
         _phase = phase;
+        _endedAt = decidedAt;
         Record(phase, reason, signalAt, decidedAt, decidedAt, exitCode);
         return verdict;
     }
