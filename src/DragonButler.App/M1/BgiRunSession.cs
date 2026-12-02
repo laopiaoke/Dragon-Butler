@@ -132,8 +132,14 @@ internal sealed class BgiRunSession : IDisposable
     /// 日志偏移在启动**之前**就记到末尾：BGI 启动那几秒会先把今天的旧日志补写一遍
     /// （实测十几行），那是上一趟的账。反过来的话，这一趟一开跑就以为自己「有进展」。
     /// </para>
+    ///
+    /// <para>
+    /// <paramref name="note"/> 是「谁按下的开始」。手动点的时候传 null（界面自己知道），
+    /// 定时到点时传「定时触发：每天 02:00」——这一行会落进留痕，
+    /// 第二天用户翻的时候能一眼看出昨晚不是自己按的。
+    /// </para>
     /// </summary>
-    public bool StartWith(BgiRunPlan plan, DateTimeOffset now)
+    public bool StartWith(BgiRunPlan plan, DateTimeOffset now, string? note = null)
     {
         if (IsRunning) return false;
 
@@ -171,7 +177,7 @@ internal sealed class BgiRunSession : IDisposable
         _gameLog = new GrowingFileProbe(GameLogPath);
         _gameLog.StartAtCurrent();
 
-        bool ok = _run.Start(plan.Executable, plan.Arguments, plan.WorkingDirectory, now);
+        bool ok = _run.Start(plan.Executable, plan.Arguments, plan.WorkingDirectory, now, note);
         if (!ok)
         {
             StartError = Supervisor.Verdict?.Reason ?? "没能把 BetterGI 启动起来。";

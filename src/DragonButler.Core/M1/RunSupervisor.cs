@@ -53,10 +53,17 @@ public sealed class RunSupervisor
 
     public NotifyLedger Notifications => _ledger;
 
-    /// <summary>开始跑一个新工具。</summary>
-    public void BeginRun(DateTimeOffset now)
+    /// <summary>
+    /// 开始跑一个新工具。
+    ///
+    /// <para>
+    /// <paramref name="note"/> 会作为第一条留痕写下来——定时到点跑的那一趟靠它
+    /// 和手动点的区分开。留痕是这一趟「怎么开始的」唯一的证据。
+    /// </para>
+    /// </summary>
+    public void BeginRun(DateTimeOffset now, string? note = null)
     {
-        _judge.BeginLaunch(now);
+        _judge.BeginLaunch(now, note);
 
         // 新一轮开始，通道能不能用要重新问一次——端口冲突常在重启后才修好。
         if (!_ledger.ChannelAvailable && _ledger.Records.Count == 0)

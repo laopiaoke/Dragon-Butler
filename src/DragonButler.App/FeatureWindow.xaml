@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
         Title="功能窗"
-        Width="420" Height="520"
+        Width="460" Height="640"
         MinWidth="300" MinHeight="240"
         WindowStartupLocation="Manual"
         WindowStyle="None"
@@ -65,8 +65,20 @@
                 </Grid>
             </Border>
 
-            <!-- 内容区：由 WindowManager 按卡片塞进来。 -->
-            <ContentControl x:Name="BodyHost" Grid.Row="1" Margin="16,14,16,14" />
+            <!-- 内容区：由 WindowManager 按卡片塞进来。
+
+                 v2 / R2：外面套了一层 ScrollViewer。以前这里是光秃秃一个 ContentControl，
+                 内容比窗高就直接被裁掉——「一条龙」那张卡下半截（每天几点跑、定时记录）
+                 在默认 520 高的窗里根本滚不到，用户只能靠拖窗边把它拉高才看得见。
+                 窗口本身仍然是可缩放的，滚动条只在装不下的时候出现。 -->
+            <ScrollViewer x:Name="BodyScroll"
+                          Grid.Row="1"
+                          VerticalScrollBarVisibility="Auto"
+                          HorizontalScrollBarVisibility="Disabled"
+                          Padding="0"
+                          Focusable="False">
+                <ContentControl x:Name="BodyHost" Margin="16,14,16,14" />
+            </ScrollViewer>
 
             <!-- 状态行：留白给后续任务写「这个窗在做什么」。本任务只显示一句静态说明。 -->
             <Border Grid.Row="2"

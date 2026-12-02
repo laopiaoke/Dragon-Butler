@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using DragonButler.Core.M1;
 
 namespace DragonButler.Core;
 
@@ -15,7 +16,7 @@ public enum LauncherMode
 
 /// <summary>
 /// 启动器外壳的可持久化设置。只放「重启之后还要记住」的东西；
-/// 窗口大小、滚动位置这类一次性的状态不进来。
+/// 窗口大小、滚动位置这类一次性的状态不进这里。
 /// </summary>
 public sealed class ShellSettings
 {
@@ -28,7 +29,7 @@ public sealed class ShellSettings
     /// 多久没有任何动静算「卡住不动了」，单位分钟。
     ///
     /// <para>
-    /// 默认 10 分钟：一趟正常的一条龙只要一分钟出头（实测 77 秒），十分钟纹丝不动
+    /// 默认 10 分钟：一趟正常的一条龙只要一分多钟（实测 77 秒），十分钟纹丝不动
     /// 基本就是真卡了。判据只看两份日志有没有新内容，不看 CPU——BGI 等游戏进场时
     /// CPU 能到 150%–470%，拿它当判据永远不会报。
     /// </para>
@@ -43,6 +44,30 @@ public sealed class ShellSettings
     /// <summary>把设置里的分钟数收进合法范围。</summary>
     public static int ClampNoProgressMinutes(int minutes)
         => minutes < 1 ? 1 : minutes > 60 ? 60 : minutes;
+
+    /// <summary>
+    /// 定时启动开着没有。
+    ///
+    /// <para>
+    /// 关着的时候 <see cref="ScheduleTime"/> 仍然留着：用户临时关掉一周再打开，
+    /// 不该发现时间被清空了。
+    /// </para>
+    /// </summary>
+    public bool ScheduleEnabled { get; set; }
+
+    /// <summary>定时启动的时刻，「HH:mm」。读不出来就按默认值算。</summary>
+    public string ScheduleTime { get; set; } = "02:00";
+
+    /// <summary>设置里的定时，读成一个可以直接用的对象。</summary>
+    public DailySchedule Schedule()
+        => new(ScheduleEnabled, DailySchedule.ParseOrDefault(ScheduleTime));
+
+    /// <summary>把定时写回设置。</summary>
+    public void ApplySchedule(DailySchedule schedule)
+    {
+        ScheduleEnabled = schedule.Enabled;
+        ScheduleTime = DailySchedule.Format(schedule.Time);
+    }
 }
 
 /// <summary>

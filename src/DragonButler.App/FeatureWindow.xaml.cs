@@ -55,7 +55,17 @@ public partial class FeatureWindow : Window
     {
         Body = body;
         BodyHost.Content = body;
+
+        // 换内容必须回到顶部。ScrollViewer 会记住上一次的偏移量，而
+        // 「同一个窗换一张卡」是效率模式下的常态——不归零的话，用户点开新卡
+        // 看到的会是这张卡中间的某一段，最上面那行状态直接被切在可视区外。
+        Dispatcher.BeginInvoke(
+            new Action(() => ScrollToTop()),
+            System.Windows.Threading.DispatcherPriority.Loaded);
     }
+
+    /// <summary>把内容区滚回最上面。换内容、重开窗都走这里，别在别处另写一份。</summary>
+    public void ScrollToTop() => BodyScroll.ScrollToVerticalOffset(0);
 
     /// <summary>
     /// 最小化。用 <see cref="WindowState"/> 而不是 Win32 <c>ShowWindow</c>：

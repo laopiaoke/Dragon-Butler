@@ -100,8 +100,16 @@ public sealed class RunJudge
         get { lock (_gate) return _records.ToArray(); }
     }
 
-    /// <summary>开始启动。清空上一趟的一切。</summary>
-    public void BeginLaunch(DateTimeOffset now)
+    /// <summary>
+    /// 开始启动。清空上一趟的一切。
+    ///
+    /// <para>
+    /// <paramref name="note"/> 是「谁按下的开始」：手动点和定时到点必须能被区分，
+    /// 否则第二天回头看留痕，只会看到一条和手动完全一样的记录，
+    /// 而「昨晚到底是我点的还是它自己跑的」正是定时功能唯一要证明的事。
+    /// </para>
+    /// </summary>
+    public void BeginLaunch(DateTimeOffset now, string? note = null)
     {
         lock (_gate)
         {
@@ -113,6 +121,11 @@ public sealed class RunJudge
             _noProgressAlertCount = 0;
             _verdict = null;
             _records.Clear();
+
+            if (!string.IsNullOrWhiteSpace(note))
+            {
+                Record(RunPhase.Launching, note!, now, now, now, null);
+            }
         }
     }
 
