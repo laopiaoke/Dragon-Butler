@@ -244,12 +244,14 @@ jobs:
           $mb = '{0:N1}' -f ((Get-Item $exe).Length / 1MB)
           Write-Host "OK · $($dirs[0].Name) · exe $mb MB · 说明 $((Get-Item $guide).Length) 字节"
 
+      # 只传解开的那份（exe + 怎么用.txt），不传 zip。
+      # artifact 下载下来本来就是 zip，再套一层 zip 等于让用户解压两次；
+      # 而且两个都传会把同一份内容塞进去两遍（127 MB 里有一半是重复的）。
       - name: 保存 v2 程序包（14 天）
         uses: actions/upload-artifact@v7
         with:
           name: dragonbutler-v2-${{ github.run_number }}
           path: |
-            发布/v2/*.zip
             发布/v2/*/*.exe
             发布/v2/*/怎么用.txt
           retention-days: 14
@@ -259,17 +261,18 @@ jobs:
         shell: pwsh
         run: |
           $dirs = @(Get-ChildItem "发布\v2" -Directory)
-          $zip  = @(Get-ChildItem "发布\v2\*.zip")[0]
+          $exe  = Join-Path $dirs[0].FullName 'DragonButler.App.exe'
+          $mb = '{0:N1}' -f ((Get-Item $exe).Length / 1MB)
           $lines = @(
             '## 这次的程序包',
             '',
-            '在本次运行的 Artifacts 区（本页最下面）下载 **dragonbutler-v2-${{ github.run_number }}**。',
+            '在本次运行的 Artifacts 区（本页最下面）下载 **dragonbutler-v2-${{ github.run_number }}**，',
+            '下载下来就是一个 zip，解开是一个文件夹，进去双击 `DragonButler.App.exe` 就开了。',
             '',
-            '- 解压后双击 `DragonButler.App.exe`',
             '- 不用装 .NET，不用管理员权限',
-            '- 包内 `怎么用.txt` 是完整操作说明',
+            '- 文件夹里的 `怎么用.txt` 是完整操作说明',
             '',
-            "包名：``$($zip.Name)``（$('{0:N1}' -f ($zip.Length / 1MB)) MB）",
+            "体积：exe $mb MB",
             '',
             '**这不是正式版**：没打 tag、没进 Releases。'
           )
