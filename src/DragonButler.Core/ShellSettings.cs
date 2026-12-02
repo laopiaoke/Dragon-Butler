@@ -68,6 +68,28 @@ public sealed class ShellSettings
         ScheduleEnabled = schedule.Enabled;
         ScheduleTime = DailySchedule.Format(schedule.Time);
     }
+
+    /// <summary>
+    /// 一条龙结束后自动关机。
+    ///
+    /// <para>
+    /// 默认关。这是一个会让电脑消失的动作，不该出厂就替他打开。
+    /// </para>
+    /// </summary>
+    public bool ShutdownEnabled { get; set; }
+
+    /// <summary>
+    /// 手动点「停下」也要关机。
+    ///
+    /// <para>
+    /// 默认关：用户点停止的那一刻人就在电脑前，替他关机等于没听他的。
+    /// 想让它关，自己勾。
+    /// </para>
+    /// </summary>
+    public bool ShutdownOnManualStop { get; set; }
+
+    /// <summary>关机前的反悔时间，默认 60 秒。</summary>
+    public int ShutdownSeconds { get; set; } = ShutdownCountdown.DefaultSeconds;
 }
 
 /// <summary>

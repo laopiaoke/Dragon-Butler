@@ -51,6 +51,12 @@ public partial class MainWindow
             {
                 DateTimeOffset now = DateTimeOffset.Now;
                 BgiRunPlan plan = BgiRunPlan.For(DragonConfig.Executable, DragonConfig.ConfigName, now);
+
+                // v2 / R3：开跑之前先把上一轮没走完的关机倒计时撤掉。
+                // 不加这一句，用户点完「开始跑」还可能被上次排的关机打断——
+                // 那正是「我刚说继续，它却说你该睡了」。
+                EnsureShutdown().AbortIfRunning();
+
                 session.StartWith(plan, now);
                 return session;
             },
@@ -58,11 +64,16 @@ public partial class MainWindow
             out _bgiRefresh));
 
         host.Children.Add(BuildScheduleSection());
+        host.Children.Add(BuildShutdownSection());
 
         session.Changed -= OnBgiChanged;
         session.Changed += OnBgiChanged;
 
         EnsureSchedule();
+
+        // 开窗时先把已有的结局过一遍：如果上一趟已经跑完、开关也开着，
+        // 用户重开这张卡就该看到还在走的倒计时，而不是一片空白。
+        NoteRunForShutdown();
 
         _manager!.Open(
             "dragon",
@@ -71,7 +82,14 @@ public partial class MainWindow
             "真的把 BetterGI 开起来跑这条配置。认日志里那一行「一条龙和配置组任务结束」为跑完。");
     }
 
-    private void OnBgiChanged() => _bgiRefresh?.Invoke();
+    private void OnBgiChanged()
+    {
+        _bgiRefresh?.Invoke();
+
+        // 每一拍都问一句「这一趟结束了吗」。判定刚落定的那一刻就靠这里
+        // 把倒计时挂上去——不能等到下一拍，那样用户会先看到一个静止的「已完成」。
+        NoteRunForShutdown();
+    }
 
     /// <summary>
     /// 拿到（必要时建出）定时器，并把「到点开跑」这条链接上。
