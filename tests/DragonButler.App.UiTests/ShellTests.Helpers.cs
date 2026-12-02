@@ -229,6 +229,29 @@ public sealed partial class ShellTests
         return found!;
     }
 
+    /// <summary>
+    /// 查一个<b>可能不该存在</b>的元素：找不到就返回 null，不刷整棵树、也不失败。
+    ///
+    /// <para>
+    /// 「这个控件现在应该藏着」这类断言必须用它。用 <see cref="Find"/> 的话，
+    /// 元素不存在会直接 Assert.Fail，断言永远绿不了——判据看着像在守，实际什么也没验。
+    /// </para>
+    /// </summary>
+    private static AutomationElement? FindOrNull(Window window, string automationId)
+    {
+        AutomationElement? found = null;
+        WaitUntil(
+            () =>
+            {
+                // Collapsed 的元素不在 UIA 树里，一次查询就够；等一小会儿只是防渲染慢。
+                found = window.FindFirstDescendant(cf => cf.ByAutomationId(automationId));
+                return found is not null;
+            },
+            TimeSpan.FromMilliseconds(400));
+
+        return found;
+    }
+
     private static nint WaitForMainWindow(Process process, TimeSpan timeout)
     {
         var sw = Stopwatch.StartNew();
