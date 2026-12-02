@@ -147,14 +147,31 @@ try {
         # 它引用的 DragonButler.App.exe 可能是拆分前的旧产物——本地单跑 dotnet test 会重编所以永远绿，
         # 进了闸门就是红的。这一条是实测踩出来的：拆完 partial 推 main 就在这里被拦。
         $uiTestOut = (dotnet test "tests\DragonButler.App.UiTests\DragonButler.App.UiTests.csproj" `
-                          -c Release 2>&1 | Out-String)
+                          -c Release --logger "trx;LogFileName=ui-fail.trx" 2>&1 | Out-String)
         $uiTestExit = $LASTEXITCODE
         $uiTestLine = ($uiTestOut -split "`n" | Select-String -Pattern '已通过!|失败!' | Select-Object -First 1)
         if ($uiTestLine) { Write-Host ('  ' + $uiTestLine.ToString().Trim()) }
         if ($uiTestExit -ne 0) {
             $fail += 'v2 真启动'
-            Write-Host ($uiTestOut -split "`n" | Select-String -Pattern '失败|Assert|Expected|Actual' |
-                        Select-Object -First 10 | Out-String)
+            # 控制台摘要只说「找不到 X」，真正的断言长什么样在 trx 里。
+            # 不带这一段，红的时候只能靠猜——上一轮就是这么白跑了两趟。
+            $trx = Get-ChildItem -Path "tests\DragonButler.App.UiTests" -Filter 'ui-fail.trx' -Recurse -ErrorAction SilentlyContinue |
+                   Sort-Object LastWriteTime -Descending | Select-Object -First 1
+            if ($trx) {
+                try {
+                    [xml]$doc = Get-Content $trx.FullName -Raw
+                    $doc.SelectNodes('//UnitTestResult[@outcome="Failed"]') | ForEach-Object {
+                        Write-Host ('  ✗ ' + $_.testName)
+                        Write-Host ('    ' + ($_.Output.ErrorInfo.Message -split "`n" | Select-Object -First 3 | Out-String).Trim())
+                        Write-Host ('    ' + ($_.Output.ErrorInfo.StackTrace -split "`n" | Select-Object -First 3 | Out-String).Trim())
+                    }
+                }
+                catch { Write-Host ('  读 trx 失败：' + $_.Exception.Message) }
+            }
+            else {
+                Write-Host ($uiTestOut -split "`n" | Select-String -Pattern '失败|Assert|Expected|Actual' |
+                            Select-Object -First 10 | Out-String)
+            }
         }
         $left = @(Get-Process DragonButler.App -ErrorAction SilentlyContinue)
         if ($left.Count -gt 0) {
