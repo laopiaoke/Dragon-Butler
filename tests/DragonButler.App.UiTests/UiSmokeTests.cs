@@ -111,8 +111,17 @@ public sealed class UiSmokeTests
     }
 
     /// <summary>
-    /// 在一个窗口里按 AutomationId 找元素，最多等 6 秒。
+    /// 在一个窗口里按 AutomationId 找元素。
+    ///
+    /// <para>
+    /// 等 20 秒，不是 6 秒。原来给 6 秒，单跑这一条永远绿——冷启动的机器上 UIA 一秒内就答了。
+    /// 但闸门里是「先跑完 27 组探针再跑这条」，那时 UIA 的响应慢一个量级，
+    /// 6 秒刚好卡在边界上，于是出现了「本地绿、闸门红」的假红。
+    /// 放宽到 20 秒只是把边界移开，不改变任何判据：真找不到，20 秒后照样红。
+    /// </para>
+    /// <para>
     /// 只查一次不够：WPF 的 UIA 树是懒构建的，刚 Show 出来时问它子元素常常是空的。
+    /// </para>
     /// </summary>
     private static AutomationElement Find(Window window, string automationId)
     {
@@ -123,7 +132,7 @@ public sealed class UiSmokeTests
                 found = window.FindFirstDescendant(cf => cf.ByAutomationId(automationId));
                 return found is not null;
             },
-            TimeSpan.FromSeconds(6));
+            TimeSpan.FromSeconds(20));
 
         Assert.True(found is not null, $"{window.Title} 里找不到 {automationId}");
         return found!;
@@ -132,6 +141,11 @@ public sealed class UiSmokeTests
     /// <summary>
     /// 在这个 App 进程的顶层窗里，按窗口标题找到某一扇，再在它里面按 AutomationId 找元素。
     /// 功能窗是后开的，所以要等它出现、等它的树建好。
+    ///
+    /// <para>
+    /// 窗口本身等 20 秒（原来是 10 秒）：闸门里 UIA 慢一个量级，
+    /// 「点了关于卡却没等到窗口」同样会变成假红。
+    /// </para>
     /// </summary>
     private static AutomationElement Find(UIA3Automation automation, int processId, string title, string automationId)
     {
@@ -149,7 +163,7 @@ public sealed class UiSmokeTests
 
                 return false;
             },
-            TimeSpan.FromSeconds(10));
+            TimeSpan.FromSeconds(20));
 
         Assert.True(appeared && window is not null, $"没等到「{title}」这扇窗");
         return Find(window!, automationId);
