@@ -289,30 +289,40 @@ PASS  证据/命令亮屏能亮回来
 
 | 文件 | 字节 | SHA256 |
 | --- | --- | --- |
-| `发布\v2\DragonButler-v2-v0.1-win-x64\DragonButler.App.exe`（双击这个就能用） | 72,359,024 | `B1FF48D55048F6055F1A3511F9D24953BFA5D41E95B6B9C486B9D63B5CB1A606` |
-| `发布\v2\DragonButler-v2-v0.1-win-x64.zip` | 66,758,855 | `30EABA9B5D74DAE6E077B96626EB83ABDB658B369F4282982F9DD56A81676D61` |
+| `发布\v2\DragonButler-v2-v0.1-win-x64\DragonButler.App.exe`（双击这个就能用） | 72,359,019 | `EB1295CF380F1DD4294A5ED72ECE579416A7D6C6EC1BDC7D380B3CA793682C06` |
+| `发布\v2\DragonButler-v2-v0.1-win-x64.zip` | 66,758,880 | `441FBFBDD2F66D753C510AC9CE4F89A5E424F312420F18A9EDDA05B76084F4FD` |
 
-`FileVersion = 0.1.0.0`，`ProductVersion = 0.1.0+c60593101fe2d1c9078f4dcf1ac08b1f5b494b2a`（与已合并的提交一致）。
-包内有 `DragonButler.App.exe` 与 `怎么用.txt`（就是本轮的《使用说明》，13,136 B / 274 行）。
+`FileVersion = 0.1.0.0`，`ProductVersion = 0.1.0+cef5df114257015c7b48483c855aff6d0a6894e9`（与已合并的提交一致）。
+包内有 `DragonButler.App.exe` 与 `怎么用.txt`（就是本轮的《使用说明》，13,190 B / 275 行）。
 
 发布前冒烟：`DragonButler.App.exe --screen-selftest` → 五条判定全 True，写 `%TEMP%\dragon-screen-selftest.txt`。
 
 ### 6.2 CI 包（真实下载验证过）
 
-CI run `47357028969`（`headSha=c605931`），artifact `15851603348 dragonbutler-v2-155`：
+CI run `47365581338`（`headSha=cef5df1`），artifact `15857032210 dragonbutler-v2-156`：
 
 | 项 | 值 |
 | --- | --- |
-| 下载下来的 zip | 66,906,767 B，SHA256 `2EA0EBBD901087B4DEA29D478B463268175A54AD3B86C56B2C2B98AA4A4315DD` |
-| 解压后 exe | 72,346,815 B，SHA256 `A833BA4FEE17DC6F66017655D20871E762E207276695BC54B4C03EF167DABAF7` |
-| `ProductVersion` | `0.1.0+c60593101fe2d1c9078f4dcf1ac08b1f5b494b2a`，与本地包同一个提交 |
+| 下载下来的 zip | 66,906,735 B，SHA256 `61A4BEAF90B26257DE4A1BCFFF199D3DAACA8790047251FA1962394379416581` |
+| 解压后 exe | 72,346,809 B，SHA256 `8CEBA43F29F24B67326B0B25B68D76902714C04C7BDA1818764D53D59BA89734` |
+| `ProductVersion` | `0.1.0+cef5df114257015c7b48483c855aff6d0a6894e9`，与本地包同一个提交 |
 | 包内文件 | `DragonButler.App.exe` + `怎么用.txt`（13,136 B，与本轮文档同字节） |
-| 冒烟 | `--mute-read` exit=0；`--screen-selftest` exit=0，五条判定全 True |
+| 冒烟 | `--mute-read` exit=0（读到 `muted=False 音量=40%`）；`--screen-selftest` exit=0，五条判定全 True |
+| 冒烟后留痕 | 两份现场都不存在、无残留进程 |
 
-本地 exe 72,359,024 B 对 CI 的 72,346,815 B，差 12,209 B——单文件自包含包两次打包的压缩与对齐差异，
+本地 exe 72,359,019 B 对 CI 的 72,346,809 B，差 12,210 B——单文件自包含包两次打包的压缩与对齐差异，
 R4 那次差 12,150 B，同一量级。两份的 `ProductVersion` 尾部哈希一致，说明打的是同一份代码。
 
 ### 6.3 发布前冒烟
+
+| 检查 | 结果 |
+| --- | --- |
+| 本地包 `DragonButler.App.exe --screen-selftest` | exit 0，五条判定全 True |
+| CI 包 `DragonButler.App.exe --screen-selftest` | exit 0，五条判定全 True |
+| CI 包 `--mute-read` | exit 0，读到系统声音状态 |
+| 两次运行留下的现场 | `mute-guard.json` / `screen-guard.json` 均不存在 |
+| 残留进程 | `Get-Process DragonButler.App` 为空 |
+| 系统声音 | 回到 40%，没有被留在静音 |
 
 ---
 
@@ -352,3 +362,5 @@ R4 那次差 12,150 B，同一量级。两份的 `ProductVersion` 尾部哈希�
 | `src/DragonButler.App/MainWindow.xaml.cs` | 退出时 `ReleaseOnExit` |
 | `src/DragonButler.App/App.xaml.cs` | `--screen-watchdog` / `--screen-selftest` 分支 |
 | `docs/使用说明-v2.txt` | 新增「十、跑一条龙的时候把屏幕关掉」与「十四、挂机过夜指南」，其余节顺延 |
+| `scripts/r4-mute-lib.ps1` | `Stop-Butler` 只杀主人、等看门狗收尾再兜底（3.4 那个坑） |
+| `docs/reports/README.md` | 索引加一行 |
