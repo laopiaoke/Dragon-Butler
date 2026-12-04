@@ -69,15 +69,21 @@ public sealed class UiSmokeTests
             Window window = automation.FromHandle(handle).AsWindow();
             Assert.False(window.IsOffscreen, "主窗出现了但判定为不可见（IsOffscreen=true）");
 
-            // 1b) 等卡片真的进了 UIA 树。句柄出现得比内容早，这段时间里问子树会拿到空的；
-            //     连续跑（比如闸门里刚跑完 27 组探针）UIA 响应还会更慢。
-            //     60 秒：空机器上十几秒就过，但机器同时跑着游戏或压测时，
-            //     启动器连窗口内容都建得慢，20 秒会假红。判据没变，只把边界移开。
-            //     只等一张卡就够——五张卡是同一个 DataTemplate 里一次建出来的。
-            bool cardsReady = WaitUntil(
-                () => window.FindFirstDescendant(cf => cf.ByAutomationId("Launcher_Card_Demo")) is not null,
+            // 句柄那扇窗可能还没装内容，卡片在另一扇里。真正装着卡片的那扇才是启动器。
+            Window? withCards = WaitUntil(
+                () => window.FindFirstDescendant(cf => cf.ByAutomationId("Launcher_Card_About")) is null
+                    ? null
+                    : window,
                 TimeSpan.FromSeconds(60));
-            Assert.True(cardsReady, "启动器把窗口交出来了，但卡片一直没进 UIA 树（等满 60 秒）");
+            if (withCards is null)
+            {
+                withCards = WaitForWindowContaining(automation, process.Id, "Launcher_Card_About", TimeSpan.FromSeconds(20));
+            }
+
+            Assert.True(withCards is not null, "启动器把窗口交出来了，但卡片一直没进 UIA 树" + DescribeWindows(automation, process.Id));
+            window = withCards!;
+
+
 
             // 2) 点开「关于」，说明文字与版本号在那一扇窗里
             Find(window, "Launcher_Card_About").AsButton().Invoke();
@@ -366,6 +372,76 @@ public sealed class UiSmokeTests
     [return: System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.Bool)]
     private static extern bool IsWindow(nint hWnd);
 
+    /// <summary>
+    /// 等这个进程的某扇顶层窗口里出现指定的 AutomationId。
+    ///
+    /// <para>
+    /// 不能只盯 <see cref="Process.MainWindowHandle"/>：程序刚起、窗口还在建的时候，
+    /// 那个句柄可能指向一扇还没装内容的窗，在那扇窗里找卡片永远找不到。整套用例
+    /// 连着跑时 UI 线程被上一个用例拖慢，这个时间差会被放大——单跑三次都过、
+    /// 整套偶尔红就是这个原因。这里每一轮按 pid 重新列顶层窗口，任一一扇里找到就算。
+    /// </para>
+    /// </summary>
+    private static Window? WaitForWindowContaining(
+        UIA3Automation automation, int processId, string automationId, TimeSpan timeout)
+    {
+        var sw = Stopwatch.StartNew();
+        while (sw.Elapsed < timeout)
+        {
+            foreach (AutomationElement top in automation.GetDesktop().FindAllChildren())
+            {
+                int owner;
+                try { owner = top.Properties.ProcessId.ValueOrDefault; }
+                catch (Exception) { continue; }
+                if (owner != processId) continue;
+                if (top.FindFirstDescendant(cf => cf.ByAutomationId(automationId)) is null) continue;
+                nint hwnd = top.Properties.NativeWindowHandle.ValueOrDefault;
+                if (hwnd == 0) continue;
+                Window? lib = automation.FromHandle(hwnd).AsWindow();
+                if (lib is not null) return lib;
+            }
+            Thread.Sleep(150);
+        }
+        return null;
+    }
+
+    private static AutomationElement? WaitForAnyWindowChild(
+        UIA3Automation automation, int processId, string automationId, TimeSpan timeout)
+    {
+        var sw = Stopwatch.StartNew();
+        while (sw.Elapsed < timeout)
+        {
+            foreach (AutomationElement top in automation.GetDesktop().FindAllChildren())
+            {
+                int owner;
+                try { owner = top.Properties.ProcessId.ValueOrDefault; }
+                catch (Exception) { continue; }
+                if (owner != processId) continue;
+
+                AutomationElement? hit = top.FindFirstDescendant(cf => cf.ByAutomationId(automationId));
+                if (hit is not null) return hit;
+            }
+
+            Thread.Sleep(150);
+        }
+
+        return null;
+    }
+
+    /// <summary>轮询到返回非 null 为止。</summary>
+    private static T? WaitUntil<T>(Func<T?> probe, TimeSpan timeout) where T : class
+    {
+        var sw = Stopwatch.StartNew();
+        while (sw.Elapsed < timeout)
+        {
+            T? hit = probe();
+            if (hit is not null) return hit;
+            Thread.Sleep(100);
+        }
+
+        return probe();
+    }
+
     private static bool WaitUntil(Func<bool> condition, TimeSpan timeout)
     {
         var sw = Stopwatch.StartNew();
@@ -375,5 +451,32 @@ public sealed class UiSmokeTests
             Thread.Sleep(100);
         }
         return condition();
+    }
+
+    /// <summary>
+    /// 断言失败时把「这个进程有哪些顶层窗、里面有多少子元素」写进消息，
+    /// 免得下次再红的时候还得靠猜。
+    /// </summary>
+    private static string DescribeWindows(UIA3Automation automation, int processId)
+    {
+        var sb = new System.Text.StringBuilder();
+        try
+        {
+            foreach (AutomationElement top in automation.GetDesktop().FindAllChildren())
+            {
+                int owner;
+                try { owner = top.Properties.ProcessId.ValueOrDefault; }
+                catch (Exception) { continue; }
+                if (owner != processId) continue;
+                int kids = top.FindAllDescendants().Length;
+                sb.Append($"\\n  · 「{top.Properties.Name.ValueOrDefault}」 子元素 {kids} 个");
+            }
+        }
+        catch (Exception ex)
+        {
+            sb.Append("\\n  （列窗口时出错：" + ex.GetType().Name + " " + ex.Message + "）");
+        }
+
+        return sb.Length == 0 ? "\\n  （这个进程一扇顶层窗都没有）" : sb.ToString();
     }
 }
