@@ -18,5 +18,8 @@
 | [`V2_UI01_REPORT.md`](V2_UI01_REPORT.md) | v2 UI01 QQ 风格外壳骨架 |
 | [`V2_UI01B_REPORT.md`](V2_UI01B_REPORT.md) | v2 UI01b 效率模式单栏跳转与关于页重写 |
 | [`V2_M1_REPORT.md`](V2_M1_REPORT.md) | v2 M1 一条龙闭环重做：崩溃判定、无进展兜底、喊人诚实化 |
+| [`V2_M1R_REPORT.md`](V2_M1R_REPORT.md) | v2 M1R 判定机接真实进程与真实磁盘 |
+| [`V2_M1R2_REPORT.md`](V2_M1R2_REPORT.md) | v2 M1R-2 真实一条龙全链路 |
+| [`V2_R3B_REPORT.md`](V2_R3B_REPORT.md) | v2 R3-B+ 开机自启动 + 真关机补测 |
 
 说明：各历史报告正文中互相提及的 `V*_REPORT.md` 文件名（例如 `V1421_REPORT.md`、`V1451_REPORT.md` 等），现均指本目录下的同名文件；历史报告提及的 `BUILD_REPORT.md`、`PHASE1_REPORT.md`、`PHASE2_REPORT.md`、`HOTFIX0_REPORT.md` 已归档至 [`docs/archive/`](../archive/README.md)。
