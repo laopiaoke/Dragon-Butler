@@ -90,9 +90,16 @@ internal static class AutoStartPanel
         // ---------- 行为 ----------
         // C# 不允许局部函数直接碰 out 参数，用可变的中间人转一手。
         Action repaint = () => { };
+        bool painting = false;
 
         void Apply()
         {
+            // 重画的时候会给 IsChecked 赋值，那会触发 Checked，等于「只是打开设置窗」
+            // 就顺手把注册表重写一遍。那是渲染阶段的副作用，不是用户的操作——
+            // 真机实测撞到：换了位置的 exe 打开设置窗，它悄悄把 Run 项改成了自己，
+            // 下面那条「没登记上」的红字就永远没机会出现。
+            if (painting) return;
+
             bool wanted = toggle.IsChecked == true;
             ShellSettings settings = store.Load();
             settings.AutoStartEnabled = wanted;
@@ -128,7 +135,11 @@ internal static class AutoStartPanel
         repaint = refresh = () =>
         {
             ShellSettings settings = store.Load();
-            toggle.IsChecked = settings.AutoStartEnabled;
+            // 赋值会触发 Checked；用 painting 挡在 Apply() 门外，
+            // 否则「打开设置窗」这个只读动作会变成一次写入。
+            painting = true;
+            try { toggle.IsChecked = settings.AutoStartEnabled; }
+            finally { painting = false; }
 
             // 设置说开着、注册表里却没有（用户可能在别处手工删了，或者上次写失败），
             // 这种「我以为开着其实没开」要说出来，不然下次开机发现没起来还以为是坏了。
