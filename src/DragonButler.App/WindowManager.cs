@@ -145,7 +145,17 @@ public sealed class WindowManager
 
         if (_open.TryGetValue(cardId, out FeatureWindow? existing))
         {
+            // v2 / R3-B+：经典模式下同一个卡被点第二次时，必须把这次新拼的内容换进去。
+            //
+            // 以前这里只 Activate。可调用方每次点卡都会重新 Build 一份面板，并把刷新的
+            // 委托挂在那份新控件上——面板被丢掉之后，屏幕上那份绑的是上一批委托，
+            // 而 App 手里刷的是没人看得见的那一份。表现是「后台真的在跑，界面一直写还没开始」，
+            // 而且怎么点都刷不回来（只有关掉那扇窗再开才会好）。
+            // 真机实测踩到过：BetterGI 已经起来了，面板仍停在「还没开始」。
             if (existing.WindowState == WindowState.Minimized) existing.WindowState = WindowState.Normal;
+            existing.SetBody(body);
+            existing.SetCaption(caption);
+            existing.SetStatus(status);
             existing.Activate();
             return existing;
         }

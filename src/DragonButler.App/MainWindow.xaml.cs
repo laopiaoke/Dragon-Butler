@@ -112,7 +112,7 @@ public partial class MainWindow : Window
             "settings",
             "设置",
             SettingsBody(),
-            "本任务只有一项：移动主窗时功能窗跟随。");
+            "改完立刻生效，都存在你自己的设置文件里。");
 
     private void CardAbout_Click(object sender, RoutedEventArgs e)
         => _manager!.Open(
@@ -319,6 +319,10 @@ public partial class MainWindow : Window
         {
             if (e.Key == System.Windows.Input.Key.Enter) Commit();
         };
+
+        // v2 / R3-B+：开机自启。和上面两块一样是「这台电脑上的管家怎么运行」，
+        // 所以并进设置窗，不另开一屏。
+        panel.Children.Add(M1.AutoStartPanel.Build(_store, out _));
 
         return panel;
     }
