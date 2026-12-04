@@ -427,6 +427,8 @@ public partial class MainWindow : Window
 
         // v2 / R4：进程马上要没了。还在静音的话先把声音放回来——
         // 关掉程序不等于一条龙结束，但「程序都没了、声音还静着」更没道理。
+        // v2 / R5：屏幕同理，而且顺序仍然是「先亮屏、再放声音」。
+        _screen?.ReleaseOnExit();
         _mute?.ReleaseOnExit();
         Close();
     }

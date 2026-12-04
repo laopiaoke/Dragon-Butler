@@ -44,10 +44,32 @@ public partial class App : Application
     /// <summary>只读一次当前音量，什么都不改。</summary>
     internal const string ReadSwitch = "--mute-read";
 
+    /// <summary>关屏看门狗模式的命令行开关。</summary>
+    internal const string ScreenWatchdogSwitch = "--screen-watchdog";
+
+    /// <summary>
+    /// 关屏自检：关一次、等三秒、开回来，把每一步的实测结果写出来。
+    ///
+    /// <para>
+    /// 和静音自检同一个道理：关屏走的是系统那条 <c>WM_SYSCOMMAND</c> 广播，
+    /// 单元测试碰不到。而「这台机器上这条命令到底有没有人接」正是最容易假绿的一环，
+    /// 所以留一个一键跑、跑完自己亮回来的入口。
+    /// </para>
+    ///
+    /// <para>
+    /// 它只黑三秒，且一定会自己亮回来——不会把测试机整夜留在黑屏上。
+    /// </para>
+    /// </summary>
+    internal const string ScreenSelfTestSwitch = "--screen-selftest";
+
     /// <summary>WPF 还没建主窗，先把命令行看一遍。</summary>
     protected override void OnStartup(StartupEventArgs e)
     {
         if (TryRunWatchdog(e.Args)) return;
+
+        if (TryRunScreenWatchdog(e.Args)) return;
+
+        if (TryRunScreenSelfTest(e.Args)) return;
 
         if (TryRunSelfTest(e.Args)) return;
 
@@ -58,6 +80,96 @@ public partial class App : Application
         var window = new MainWindow();
         MainWindow = window;
         window.Show();
+    }
+
+    /// <summary>
+    /// 关屏自检：关 → 等三秒 → 开回来。
+    ///
+    /// <para>
+    /// 三秒是给「关屏」那一下淡出留的余量：命令发出去之后屏幕会渐暗，
+    /// 紧接着又亮回来，看起来像闪了一下——这是正常的，说明命令真的到了。
+    /// </para>
+    /// </summary>
+    private bool TryRunScreenSelfTest(string[] args)
+    {
+        if (args.Length == 0 || !string.Equals(args[0], ScreenSelfTestSwitch, StringComparison.Ordinal))
+            return false;
+
+        var lines = new System.Collections.Generic.List<string>();
+
+        void Say(string what)
+        {
+            lines.Add(what);
+            try
+            {
+                Console.WriteLine(what);
+            }
+            catch (System.IO.IOException)
+            {
+                // 没有控制台就算了，文件里已经有了。
+            }
+        }
+
+        int tick = Environment.TickCount;
+
+        string? blankProblem = SystemDisplay.Blank();
+        Say("关屏：" + (blankProblem ?? "命令已发出"));
+
+        try
+        {
+            System.Threading.Thread.Sleep(3000);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            Say("等待时出错：" + ex.Message);
+        }
+
+        // 这三秒里用户没动过输入，就说明屏幕是被我们关掉的（而不是碰巧锁屏了）。
+        Say("判定/这三秒里没有用户输入=" + !SystemDisplay.InputSince(tick));
+
+        string? wakeProblem = SystemDisplay.Wake();
+        Say("亮屏：" + (wakeProblem ?? "命令已发出"));
+        Say("判定/关屏没报错=" + (blankProblem == null));
+        Say("判定/亮屏没报错=" + (wakeProblem == null));
+
+        try
+        {
+            string path = System.IO.Path.Combine(
+                System.IO.Path.GetTempPath(), "dragon-screen-selftest.txt");
+            System.IO.File.WriteAllLines(path, lines);
+            Say("结果已写入：" + path);
+        }
+        catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException)
+        {
+            Say("结果写不进文件：" + ex.Message);
+        }
+
+        Shutdown(0);
+        return true;
+    }
+
+    /// <summary>
+    /// 关屏看门狗：主人进程没了就把屏幕喊亮。
+    ///
+    /// <para>
+    /// 结构与 <see cref="TryRunWatchdog"/> 一模一样，理由也一样——
+    /// 认出这条命令行之后不能调 <c>base.OnStartup</c>，否则 WPF 会去建主窗闪一下。
+    /// </para>
+    /// </summary>
+    private bool TryRunScreenWatchdog(string[] args)
+    {
+        if (args.Length == 0 || !string.Equals(args[0], ScreenWatchdogSwitch, StringComparison.Ordinal))
+            return false;
+
+        if (args.Length < 4 || !int.TryParse(args[1], out int parentPid) || parentPid <= 0)
+        {
+            Shutdown(2);
+            return true;
+        }
+
+        ScreenGuard.RunWatchdog(parentPid, args[2], args[3]);
+        Shutdown(0);
+        return true;
     }
 
     /// <summary>
