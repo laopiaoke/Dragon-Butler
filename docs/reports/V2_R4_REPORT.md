@@ -174,16 +174,16 @@ Restore → MuteGuard.Clear() → StopWatchdog()（最多 WaitForExit 3000ms）�
 ### 6.1 本地包
 
 ```
-发布\v2\DragonButler-v2-v0.1-win-x64\DragonButler.App.exe   72,354,567 B
+发布\v2\DragonButler-v2-v0.1-win-x64\DragonButler.App.exe   72,354,564 B
   FileVersion 0.1.0.0
-  ProductVersion 0.1.0+3a1dd8f39af09ca4366ecda2f4c4d49e235d7ca6
-  SHA256 E425134326A48196A427A0ADDBB37D31505E03549C629E8939B6222C8A9F1605
-发布\v2\DragonButler-v2-v0.1-win-x64.zip                    66,753,179 B
-  SHA256 26C02D0D933C0F250DE2ABE97309ABF26FA152A714DBB53F0E9E1EBAD3BA0BA2
+  ProductVersion 0.1.0+50c5e7c082c24aeba8de78774e4c8ccf224f2835
+  SHA256 6E9E3690655C7B42380D13FC2C58C259A051DA26365A1BB297321654A4F995A1
+发布\v2\DragonButler-v2-v0.1-win-x64.zip                    66,753,136 B
+  SHA256 9015BB21B363C0B26C625FC6312381414D45542DE79232ACB27B0069616239D5
 包内 怎么用.txt                                              11,162 B
 ```
 
-`ProductVersion` 里那串 `3a1dd8f` 就是这次的合并提交，包和提交对得上。
+`ProductVersion` 里那串 `50c5e7c` 就是 main 上当前的合并提交，包和提交对得上。这一版代码与 `3a1dd8f` 那次打的包只差一份报告文档，重打是为了让产物跟 HEAD 对齐。
 
 ### 6.2 CI 包（真实下载验证过）
 
@@ -193,7 +193,7 @@ run `47325146942`（`headSha=3a1dd8f`），artifact `dragonbutler-v2-150`，66,9
 
 解压后 `DragonButler-v2-v0.1-win-x64/DragonButler.App.exe` **72,342,414 B**，`ProductVersion=0.1.0+3a1dd8f`——包里的提交号和这一版对得上。`--mute-read` 冒烟 `exit=0`、`muted=False 音量=40%`。包内 `怎么用.txt` 5,580 字符，和本地那份同源。
 
-本地包与 CI 包差 12,153 B（72,354,567 vs 72,342,414）是自包含单文件重打包的正常差异，两边都能双击运行。
+本地包与 CI 包差 12,150 B（72,354,564 vs 72,342,414）是自包含单文件重打包的正常差异，两边都能双击运行。
 
 ### 6.3 发布前冒烟
 
