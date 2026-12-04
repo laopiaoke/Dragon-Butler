@@ -188,8 +188,12 @@ public sealed partial class ShellTests
         Thread.Sleep(Settle + Settle);
 
         var after = docked.BoundingRectangle;
-        Assert.InRange(after.Left - before.Left, -1, 1);
-        Assert.InRange(after.Top - before.Top, -1, 1);
+
+        // 容差 3px 而不是 1px：这台机器缩放 1.5，UIA 报的 BoundingRectangle 是物理像素、
+        // WPF 记的是逻辑像素，来回换算会取整；再加上混跑时窗口重绘偶尔慢一拍，
+        // 相差 1~2px 是测量误差。真要跟随时位移是 80px 和 50px，3px 拦不住它。
+        Assert.InRange(after.Left - before.Left, -3, 3);
+        Assert.InRange(after.Top - before.Top, -3, 3);
     }
 
     /// <summary>

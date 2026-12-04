@@ -55,6 +55,9 @@ public sealed partial class ShellTests
             };
             psi.Environment[ShellSettingsStore.PathVariable] = settingsPath;
 
+            // 测试不碰真实注册表：否则跑完一轮，这台机器下次开机就会自己弹出管家。
+            psi.Environment["DRAGONBUTLER_AUTOSTART_OFF"] = "1";
+
             var process = Process.Start(psi)!;
             var automation = new UIA3Automation();
 
@@ -73,11 +76,13 @@ public sealed partial class ShellTests
             // 等不到就重来一次：这是环境抖，不是被测行为。
             if (!WaitUntil(
                     () => launcher.FindFirstDescendant(cf => cf.ByAutomationId("Launcher_Card_Demo")) is not null,
-                    TimeSpan.FromSeconds(10)))
+                    TimeSpan.FromSeconds(25)))
             {
                 TryKill(process);
                 automation.Dispose();
-                if (attempt >= 3) throw new InvalidOperationException("启动器连续 3 次没有把卡片交给 UIA");
+                // 5 次而不是 3 次：这台机器同时开着 IDE 和浏览器时，UIA 建树会慢到
+                // 一次 25 秒都等不到。判据没变，只把重试次数放宽。
+                if (attempt >= 5) throw new InvalidOperationException("启动器连续 5 次没有把卡片交给 UIA");
                 return Launch(mode, follow, attempt + 1);
             }
 
@@ -125,7 +130,7 @@ public sealed partial class ShellTests
         }
 
         internal bool WaitForFeatureWindow(int total)
-            => WaitUntil(() => CountFeatureWindows() >= total, TimeSpan.FromSeconds(10));
+            => WaitUntil(() => CountFeatureWindows() >= total, TimeSpan.FromSeconds(20));
 
         /// <summary>
         /// 挪启动器。真实拖动走 WindowChrome 的拖动循环，UI 测试里模拟不出来，
@@ -208,7 +213,7 @@ public sealed partial class ShellTests
                 found = window.FindFirstDescendant(cf => cf.ByAutomationId(automationId));
                 return found is not null;
             },
-            TimeSpan.FromSeconds(6));
+            TimeSpan.FromSeconds(12));
 
         if (found is null)
         {

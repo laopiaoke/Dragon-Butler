@@ -70,6 +70,20 @@ public sealed class ShellSettings
     }
 
     /// <summary>
+    /// 开机登录 Windows 之后自动把管家打开。
+    ///
+    /// <para>
+    /// 默认关，理由和关机开关一样：会改变电脑行为的开关，不该出厂就替用户打开。
+    /// </para>
+    ///
+    /// <para>
+    /// 红线：这个开关只负责「把窗口打开」。它绝不触发一条龙、也绝不触发关机——
+    /// 跑不跑只听定时启动和用户手动点。
+    /// </para>
+    /// </summary>
+    public bool AutoStartEnabled { get; set; }
+
+    /// <summary>
     /// 一条龙结束后自动关机。
     ///
     /// <para>
