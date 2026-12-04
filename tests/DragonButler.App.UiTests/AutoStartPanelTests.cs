@@ -105,4 +105,37 @@ public sealed partial class ShellTests
         string hint = Find(feature, "AutoStart_Hint").Name ?? "";
         Assert.Contains("登录 Windows 就会自己打开", hint);
     }
+
+    [Fact]
+    public void 自启_打开设置窗这个只读动作不许改注册表()
+    {
+        // 真机撞到过：repaint 里给 IsChecked 赋值会触发 Checked → Apply → 重写注册表，
+        // 于是「打开设置窗看看」变成了「悄悄把我自己的路径登记进去」，
+        // 那条「设置里开着但系统里没登记上」的红字反而永远显示不出来。
+        //
+        // 测试环境里自启被 DRAGONBUTLER_AUTOSTART_OFF 关掉、注册表根本不碰，
+        // 所以这里只能查源码里那道闸门在不在——它是这条行为的唯一保证。
+        string source = ReadAppSource(@"src/DragonButler.App/M1/AutoStartPanel.cs");
+
+        Assert.Contains("if (painting) return;", source);
+        Assert.Contains("painting = true;", source);
+        Assert.Contains("finally { painting = false; }", source);
+
+        // 顺序也要对：闸门必须在方法第一句，晚一步就已经改了设置。
+        int guard = source.IndexOf("if (painting) return;", StringComparison.Ordinal);
+        int wanted = source.IndexOf("bool wanted = toggle.IsChecked == true;", StringComparison.Ordinal);
+        Assert.True(guard > 0 && wanted > guard, "闸门必须挡在读取开关状态之前");
+    }
+
+    private static string ReadAppSource(string relative)
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir is not null)
+        {
+            string candidate = Path.Combine(dir.FullName, relative);
+            if (File.Exists(candidate)) return File.ReadAllText(candidate);
+            dir = dir.Parent;
+        }
+        throw new FileNotFoundException("从 " + AppContext.BaseDirectory + " 往上找不到 " + relative);
+    }
 }
