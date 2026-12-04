@@ -289,28 +289,28 @@ PASS  证据/命令亮屏能亮回来
 
 | 文件 | 字节 | SHA256 |
 | --- | --- | --- |
-| `发布\v2\DragonButler-v2-v0.1-win-x64\DragonButler.App.exe`（双击这个就能用） | 72,359,019 | `EB1295CF380F1DD4294A5ED72ECE579416A7D6C6EC1BDC7D380B3CA793682C06` |
-| `发布\v2\DragonButler-v2-v0.1-win-x64.zip` | 66,758,880 | `441FBFBDD2F66D753C510AC9CE4F89A5E424F312420F18A9EDDA05B76084F4FD` |
+| `发布\v2\DragonButler-v2-v0.1-win-x64\DragonButler.App.exe`（双击这个就能用） | 72,359,016 | `B00475EC92B5CF89126344FFCB369301839521620AF61991FDAA9367DE4EF465` |
+| `发布\v2\DragonButler-v2-v0.1-win-x64.zip` | 66,758,870 | `3B64E6093C73A2207C4FD28CDAD2350D548DC9DD1925120DEEB8CEFC2C3C5A32` |
 
-`FileVersion = 0.1.0.0`，`ProductVersion = 0.1.0+cef5df114257015c7b48483c855aff6d0a6894e9`（与已合并的提交一致）。
+`FileVersion = 0.1.0.0`，`ProductVersion = 0.1.0+89853522c79c1f014160ea6fdf8f6228182c4891`（与已合并的提交一致）。
 包内有 `DragonButler.App.exe` 与 `怎么用.txt`（就是本轮的《使用说明》，13,190 B / 275 行）。
 
 发布前冒烟：`DragonButler.App.exe --screen-selftest` → 五条判定全 True，写 `%TEMP%\dragon-screen-selftest.txt`。
 
 ### 6.2 CI 包（真实下载验证过）
 
-CI run `47365581338`（`headSha=cef5df1`），artifact `15857032210 dragonbutler-v2-156`：
+CI run `47373390031`（`headSha=8985352`，就是最终这一版），artifact `15860636598 dragonbutler-v2-157`：
 
 | 项 | 值 |
 | --- | --- |
-| 下载下来的 zip | 66,906,735 B，SHA256 `61A4BEAF90B26257DE4A1BCFFF199D3DAACA8790047251FA1962394379416581` |
-| 解压后 exe | 72,346,809 B，SHA256 `8CEBA43F29F24B67326B0B25B68D76902714C04C7BDA1818764D53D59BA89734` |
-| `ProductVersion` | `0.1.0+cef5df114257015c7b48483c855aff6d0a6894e9`，与本地包同一个提交 |
-| 包内文件 | `DragonButler.App.exe` + `怎么用.txt`（13,136 B，与本轮文档同字节） |
-| 冒烟 | `--mute-read` exit=0（读到 `muted=False 音量=40%`）；`--screen-selftest` exit=0，五条判定全 True |
+| 下载下来的 zip | 66,906,724 B，SHA256 `09BF050BC831D562C6C85AA20BA500641B43E3404EFA3C85AADB2C35CAD19D77` |
+| 解压后 exe | 72,346,814 B，SHA256 `723108506CCCB71BF934A04C06C131B24219B7983228B0B9DF490E4E7C95FAD7` |
+| `ProductVersion` | `0.1.0+89853522c79c1f014160ea6fdf8f6228182c4891`，与本地包同一个提交 |
+| 包内文件 | `DragonButler.App.exe` + `怎么用.txt`（13,190 B，与仓库里的《使用说明》同字节） |
+| 冒烟 | `--screen-selftest` exit=0，五条判定全 True；`--mute-read` exit=0 |
 | 冒烟后留痕 | 两份现场都不存在、无残留进程 |
 
-本地 exe 72,359,019 B 对 CI 的 72,346,809 B，差 12,210 B——单文件自包含包两次打包的压缩与对齐差异，
+本地 exe 72,359,016 B 对 CI 的 72,346,814 B，差 12,205 B——单文件自包含包两次打包的压缩与对齐差异，
 R4 那次差 12,150 B，同一量级。两份的 `ProductVersion` 尾部哈希一致，说明打的是同一份代码。
 
 ### 6.3 发布前冒烟
