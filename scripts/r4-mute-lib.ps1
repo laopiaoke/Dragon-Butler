@@ -242,9 +242,24 @@ function Start-Butler() {
 }
 
 function Stop-Butler($shell) {
+    # 只杀主人，别按进程名扫。
+    #
+    # 按进程名强杀会把静音/关屏的看门狗一起杀掉——它们是同一个 exe 起的另一个
+    # 进程。看门狗一没，现场（mute-guard.json / screen-guard.json）就没人收，
+    # 声音和屏幕停在「被关掉」的状态上。
+    #
+    # 2026-12-04 实测：原来这里就按进程名扫，E 路径跑完留下了一份 mute-guard.json
+    # 加系统静音。原因是 E 只关屏幕开关、没关静音开关，那一趟照样静音了，然后被
+    # 这一行连看门狗一起杀掉。脚本自己制造的残留，会让下一次跑出假结果。
+    #
+    # 所以：只杀主人 → 等两秒让看门狗看见主人没了、自己收尾 → 再兜底清漏网的。
     try { if ($shell -and $shell.Process -and -not $shell.Process.HasExited) { $shell.Process.Kill() } } catch { }
-    Get-Process -Name 'DragonButler.App' -ErrorAction SilentlyContinue | Stop-Process -Force
-    Start-Sleep -Milliseconds 500
+    Start-Sleep -Seconds 2
+    $left = @(Get-Process -Name 'DragonButler.App' -ErrorAction SilentlyContinue)
+    if ($left.Count -gt 0) {
+        $left | Stop-Process -Force
+        Start-Sleep -Milliseconds 500
+    }
 }
 
 # 点开始跑，等到真的进运行态。静音就在这一步发生，所以这里读一次声音。
