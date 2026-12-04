@@ -57,6 +57,10 @@ public partial class MainWindow
                 // 那正是「我刚说继续，它却说你该睡了」。
                 EnsureShutdown().AbortIfRunning();
 
+                // v2 / R4：先静音再启动。反过来的话，BGI 启动那两三秒的声音会漏出来，
+                // 而那时候正是最吵的一段。
+                MuteBeforeRun("手动开跑");
+
                 session.StartWith(plan, now);
                 return session;
             },
@@ -65,6 +69,10 @@ public partial class MainWindow
 
         host.Children.Add(BuildScheduleSection());
         host.Children.Add(BuildShutdownSection());
+
+        // v2 / R4：静音那一块排在关机下面。理由：关机是最后一道，静音属于「跑的时候怎么待着」，
+        // 由近及远——先看这次跑成什么样，再看要不要静音，最后才是关机。
+        host.Children.Add(BuildMuteSection());
 
         session.Changed -= OnBgiChanged;
         session.Changed += OnBgiChanged;
@@ -88,6 +96,11 @@ public partial class MainWindow
 
         // 每一拍都问一句「这一趟结束了吗」。判定刚落定的那一刻就靠这里
         // 把倒计时挂上去——不能等到下一拍，那样用户会先看到一个静止的「已完成」。
+        //
+        // v2 / R4：顺序是「先恢复声音，再挂关机倒计时」。反过来的话，用户在
+        // 60 秒反悔期里点取消，会遇到「关机取消了，但声音还没回来」。
+        if (_bgi?.Supervisor.IsDecided == true) RestoreAfterRun();
+
         NoteRunForShutdown();
     }
 
@@ -149,7 +162,17 @@ public partial class MainWindow
         BgiRunPlan plan = BgiRunPlan.For(DragonConfig.Executable, DragonConfig.ConfigName, now);
         string note = $"定时触发：每天 {DailySchedule.Format(_schedule!.Schedule.Time)}";
 
+        // v2 / R4：和手动开跑同一个时序——先静音再启动。
+        MuteBeforeRun(note);
+
         bool ok = _bgi.StartWith(plan, now, note);
+        if (!ok)
+        {
+            // 静音成功了但没能跑起来：立刻把声音还回去，否则用户点了开始、
+            // 看到「没能启动」，声音却没了——他会以为程序把电脑搞坏了。
+            RestoreAfterRun();
+        }
+
         SchedulePanel.Note(ok
             ? $"到点了，已经开始跑（{note}）。"
             : $"到点了，但没能开起来：{_bgi.StartError ?? "原因见窗口里那一行"}。");

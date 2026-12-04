@@ -1,7 +1,11 @@
 <Application x:Class="DragonButler.App.App"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             StartupUri="MainWindow.xaml">
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!-- v2 / R4：去掉了 StartupUri。原因是 App 现在要在建窗之前先看命令行——
+         带静音看门狗那个开关时它根本不建窗（那是一个不露脸的守护进程）。
+         留着一扇隐式窗会在看门狗模式下闪一下。主窗改由 App.OnStartup 手动建。
+         注：XML 注释里不能出现连续两个减号，所以这里不写那个开关的字面量，
+         真正的常量在 App.xaml.cs 的 WatchdogSwitch 里。 -->
     <Application.Resources>
         <!-- v2 / UI01：Launcher 用到的样式。配色照 docs/plans/ui-reference-qq.md：
              窗底 #171717、卡片面 #222222、分隔线 #2F2F2F / #3B3B3B、正文 #E8EDF4、次要 #8A8F99。
