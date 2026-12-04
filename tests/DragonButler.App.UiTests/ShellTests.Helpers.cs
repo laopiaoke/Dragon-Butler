@@ -74,9 +74,11 @@ public sealed partial class ShellTests
             // 等到卡片真的进了 UIA 树才算启动完成。窗口句柄出现得比内容早，
             // 这段时间里问子树会拿到空的；连续跑多条时 UIA 响应还会更慢。
             // 等不到就重来一次：这是环境抖，不是被测行为。
-            if (!WaitUntil(
-                    () => launcher.FindFirstDescendant(cf => cf.ByAutomationId("Launcher_Card_Demo")) is not null,
-                    TimeSpan.FromSeconds(25)))
+            //
+            // 拿到的是「真正装着卡片的那扇窗」，不是 MainWindowHandle 挑的那扇：
+            // 程序刚起时那个句柄可能指向一扇还没装内容的窗，后面拿它查控件会一直找不到。
+            Window? ready = WaitForWindowContaining(automation, process.Id, "Launcher_Card_Demo", TimeSpan.FromSeconds(25));
+            if (ready is null)
             {
                 TryKill(process);
                 automation.Dispose();
@@ -87,7 +89,7 @@ public sealed partial class ShellTests
             }
 
             Thread.Sleep(Settle);
-            return new Shell(process, automation, settingsPath, launcher);
+            return new Shell(process, automation, settingsPath, ready);
         }
 
         /// <summary>
@@ -269,6 +271,80 @@ public sealed partial class ShellTests
         }
 
         return 0;
+    }
+
+    /// <summary>
+    /// 等这个进程里出现装着指定 AutomationId 的那扇顶层窗，并把那扇窗返回。
+    ///
+    /// <para>
+    /// 为什么不能直接拿 <see cref="Process.MainWindowHandle"/> 当启动器：那个句柄
+    /// 由 Windows 挑，程序刚起、窗口还在建的时候它可能指向一扇还没装内容的窗。
+    /// 之前只在那里等卡片，等不到就重试整条用例，整套串行跑时抖得厉害。
+    /// 这里每一轮按 pid 重新列顶层窗口，谁里面有卡片就返回谁——调用方拿到的
+    /// 一定是一扇真能查到控件的窗。
+    /// </para>
+    /// </summary>
+    private static Window? WaitForWindowContaining(
+        UIA3Automation automation, int processId, string automationId, TimeSpan timeout)
+    {
+        var sw = Stopwatch.StartNew();
+        while (sw.Elapsed < timeout)
+        {
+            foreach (AutomationElement top in automation.GetDesktop().FindAllChildren())
+            {
+                int owner;
+                try { owner = top.Properties.ProcessId.ValueOrDefault; }
+                catch (Exception) { continue; }
+                if (owner != processId) continue;
+                if (top.FindFirstDescendant(cf => cf.ByAutomationId(automationId)) is null) continue;
+
+                nint hwnd = top.Properties.NativeWindowHandle.ValueOrDefault;
+                if (hwnd == 0) continue;
+                Window? lib = automation.FromHandle(hwnd).AsWindow();
+                if (lib is not null) return lib;
+            }
+
+            Thread.Sleep(150);
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// 等某个进程的活动窗口里出现指定的 AutomationId。
+    ///
+    /// <para>
+    /// 不能只盯 <see cref="Process.MainWindowHandle"/>：那一个值是 Windows 挑出来的
+    /// 「主窗」，程序刚起、窗口还在建的时候它可能指向一扇还没装内容的窗，而
+    /// <c>FindFirstDescendant</c> 在那扇窗里永远找不到卡片。整套用例连着跑时
+    /// UI 线程被上一个用例拖慢，这个时间差就被放大——单跑三次都过、整套偶尔红，
+    /// 就是这么来的。这里改成每一轮都按 pid 重新列顶层窗口，任一一扇里找到就算。
+    /// </para>
+    /// <para>
+    /// FlaUI 的 <c>AutomationElement</c> 不是 System.Windows.Automation 那个同名类型，
+    /// 走 <c>automation.GetDesktop().FindAllChildren()</c>，所以这套辅助要显式传一个 automation。
+    /// </para>
+    /// </summary>
+    private static AutomationElement? WaitForAnyWindowChild(UIA3Automation automation, int processId, string automationId, TimeSpan timeout)
+    {
+        var sw = Stopwatch.StartNew();
+        while (sw.Elapsed < timeout)
+        {
+            foreach (AutomationElement top in automation.GetDesktop().FindAllChildren())
+            {
+                int owner;
+                try { owner = top.Properties.ProcessId.ValueOrDefault; }
+                catch (Exception) { continue; }
+                if (owner != processId) continue;
+
+                AutomationElement? hit = top.FindFirstDescendant(cf => cf.ByAutomationId(automationId));
+                if (hit is not null) return hit;
+            }
+
+            Thread.Sleep(150);
+        }
+
+        return null;
     }
 
     private static bool WaitUntil(Func<bool> condition, TimeSpan timeout)
