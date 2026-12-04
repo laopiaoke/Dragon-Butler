@@ -8,7 +8,7 @@ tag：`r5`
 
 ## 〇 一句话结论
 
-开跑关屏、结束亮屏都做完了，用的是 Windows 自己那条关闭显示器的系统命令，**显示器真的进了关闭状态**（不是黑窗口盖住屏幕）；五条真机路径全部实测通过，其中「关屏期间抓到的画面和关屏前完全一样」这一条直接证明 BetterGI 的图像识别不会被打断。过程中抓到三个真 bug：亮屏命令的返回值会说谎、按进程名强杀会连看门狗一起杀掉、横条只会说话不会改口。
+开跑关屏、结束亮屏都做完了，用的是 Windows 自己那条关闭显示器的系统命令，**显示器真的进了关闭状态**（不是黑窗口盖住屏幕）；五条真机路径全部实测通过，其中「关屏期间抓到的画面和关屏前完全一样」这一条直接证明 BetterGI 的图像识别不会被打断。过程中抓到四个真 bug：亮屏命令的返回值会说谎、按进程名强杀会连看门狗一起杀掉、横条只会说话不会改口、取证脚本按进程名收尾会留下静音现场。
 
 ---
 
@@ -153,6 +153,43 @@ public void Pulse()
 
 修后：`PASS B/界面承认是你碰亮的 :: 屏幕是管家关的，你已经把它碰亮了——一条龙还在跑。 / 0.4 秒`。
 
+### 3.4 取证脚本按进程名收尾，把看门狗一起杀了，留下一份静音现场
+
+路径 E 只关掉关屏开关，静音开关仍然开着，所以那一趟照样会静音。收尾时脚本调
+`Stop-Butler`，而它是按进程名扫的：
+
+```powershell
+Get-Process -Name 'DragonButler.App' -ErrorAction SilentlyContinue | Stop-Process -Force
+```
+
+看门狗是同一个 exe 起的另一个进程，于是连它一起没了。结果是跑完全绿，但机器上
+留下：
+
+```
+mute-guard.json = {"ParentPid":12664,"Muted":true,"Volume":0.4,...}
+系统声音 = 静音
+```
+
+**这是取证脚本自己制造的残留**，而且是最坏的一种：下一次跑会从「静音」这个错误
+的起点开始，A 路径的「35% 去 35% 回」就再也不是那个意思了。
+
+修法：`Stop-Butler` 只杀主人，等两秒让看门狗看见主人没了、自己收尾，再兜底清
+漏网的：
+
+```powershell
+try { if ($shell -and $shell.Process -and -not $shell.Process.HasExited) { $shell.Process.Kill() } } catch { }
+Start-Sleep -Seconds 2
+$left = @(Get-Process -Name 'DragonButler.App' -ErrorAction SilentlyContinue)
+if ($left.Count -gt 0) { $left | Stop-Process -Force; Start-Sleep -Milliseconds 500 }
+```
+
+修后重跑五条路径：`失败条数：0`，收尾时 `mute-guard.json` 与 `screen-guard.json`
+都不存在、声音回到 40%、没有残留进程；`mute.log` 里 E 那趟完整成对：
+`已静音（开跑前是 40%）` → `已恢复到开跑前音量（40%）`。
+
+教训写在这里：**取证脚本自己也是被测系统的一部分**。它留下状态，下一次的证据就
+不算数。
+
 ---
 
 ## 四 测试
@@ -199,7 +236,7 @@ exit=0
 | --- | --- | --- |
 | A | 开跑 → 屏幕真黑 → 跑完 → 自动亮 | `A/开跑后屏幕真的黑了 :: 当前 关`、`A/界面写着屏幕是管家关的`、`A/这一趟正常结束 :: 已完成`、`A/结束后屏幕自动亮了`、`A/结束后横条收起` |
 | B | 黑屏中动鼠标 | `B/先黑下来`、`B/动一下鼠标屏幕就亮`、`B/一条龙没被打断 :: 运行中`、`B/界面承认是你碰亮的`(0.4 秒)、`B/之后照样正常跑完 :: 已完成` |
-| C | 运行中点停下 | `C/先黑下来`、`C/点停之后屏幕亮了 :: 0.3 秒`、`C/亮得不慢（十秒内）` |
+| C | 运行中点停下 | `C/先黑下来`、`C/点停之后屏幕亮了 :: 0.2 秒`、`C/亮得不慢（十秒内）` |
 | D | 运行中强杀管家 | `D/先黑下来`、`D/被杀之后屏幕自己亮了`、`D/留痕写着看门狗救的`、`D/现场已清，不会反复亮屏` |
 | E | 开关关着 | `E/开关显示成关`、`E/开着跑也没关屏 :: 开`、`E/界面没有黑屏横条` |
 
@@ -248,19 +285,32 @@ PASS  证据/命令亮屏能亮回来
 
 ## 六 产物与验证
 
-### 6.1 本地包
+### 6.1 本地包（`powershell -File 'scripts\package-v2.ps1'`）
 
-`powershell -File 'scripts\package-v2.ps1'`：
+| 文件 | 字节 | SHA256 |
+| --- | --- | --- |
+| `发布\v2\DragonButler-v2-v0.1-win-x64\DragonButler.App.exe`（双击这个就能用） | 72,359,024 | `B1FF48D55048F6055F1A3511F9D24953BFA5D41E95B6B9C486B9D63B5CB1A606` |
+| `发布\v2\DragonButler-v2-v0.1-win-x64.zip` | 66,758,855 | `30EABA9B5D74DAE6E077B96626EB83ABDB658B369F4282982F9DD56A81676D61` |
 
-- `发布\v2\DragonButler-v2-v0.1-win-x64\DragonButler.App.exe`（双击这个就能用）
-- `发布\v2\DragonButler-v2-v0.1-win-x64.zip`
-- 包内两个文件：`DragonButler.App.exe` + `怎么用.txt`
+`FileVersion = 0.1.0.0`，`ProductVersion = 0.1.0+c60593101fe2d1c9078f4dcf1ac08b1f5b494b2a`（与已合并的提交一致）。
+包内有 `DragonButler.App.exe` 与 `怎么用.txt`（就是本轮的《使用说明》，13,136 B / 274 行）。
 
-数字见交付说明（打包在最后一步做）。
+发布前冒烟：`DragonButler.App.exe --screen-selftest` → 五条判定全 True，写 `%TEMP%\dragon-screen-selftest.txt`。
 
-### 6.2 CI 包
+### 6.2 CI 包（真实下载验证过）
 
-CI 出一份 150 自包含包，真实下载后解压核验 `ProductVersion` 与本地一致、`--screen-selftest` 冒烟通过。
+CI run `47357028969`（`headSha=c605931`），artifact `15851603348 dragonbutler-v2-155`：
+
+| 项 | 值 |
+| --- | --- |
+| 下载下来的 zip | 66,906,767 B，SHA256 `2EA0EBBD901087B4DEA29D478B463268175A54AD3B86C56B2C2B98AA4A4315DD` |
+| 解压后 exe | 72,346,815 B，SHA256 `A833BA4FEE17DC6F66017655D20871E762E207276695BC54B4C03EF167DABAF7` |
+| `ProductVersion` | `0.1.0+c60593101fe2d1c9078f4dcf1ac08b1f5b494b2a`，与本地包同一个提交 |
+| 包内文件 | `DragonButler.App.exe` + `怎么用.txt`（13,136 B，与本轮文档同字节） |
+| 冒烟 | `--mute-read` exit=0；`--screen-selftest` exit=0，五条判定全 True |
+
+本地 exe 72,359,024 B 对 CI 的 72,346,815 B，差 12,209 B——单文件自包含包两次打包的压缩与对齐差异，
+R4 那次差 12,150 B，同一量级。两份的 `ProductVersion` 尾部哈希一致，说明打的是同一份代码。
 
 ### 6.3 发布前冒烟
 
