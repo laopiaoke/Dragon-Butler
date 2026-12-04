@@ -129,4 +129,54 @@ public sealed partial class ShellTests
         Assert.Equal(1, onDisk.NoProgressMinutes);
         Assert.Equal("1", Find(shell.SingleFeatureWindow()!, "Settings_NoProgressMinutes").AsTextBox().Text);
     }
+
+    /// <summary>
+    /// v2 / R3-B+：经典模式下把同一张卡点第二次，内容必须真的换进那扇窗。
+    ///
+    /// <para>
+    /// 这条守住的是一个真机上撞到的 bug：第二次点卡会重新拼一份面板，并把刷新委托
+    /// 挂在新控件上；如果窗口管理器只把旧窗提到前面，新面板就被丢掉，屏幕那份绑的是
+    /// 上一批委托。表现是后台真的在跑、界面一直写「还没开始」，而且怎么点都刷不回来。
+    /// </para>
+    ///
+    /// <para>
+    /// 判据用 UIA 的 RuntimeId：同一份控件重建之后 id 必然会变。查文案不够——
+    /// 重开时那些文案本来就一样，改了反而看不出来。
+    /// </para>
+    /// </summary>
+
+    /// <summary>UIA 的 RuntimeId 拼成字符串：控件重建之后它一定会变，比文案可靠。</summary>
+    private static string RuntimeKey(AutomationElement element)
+        => string.Join(".", element.Properties.RuntimeId.Value);
+
+    [Fact]
+    public void 经典模式_同一张卡点第二次_内容真的换进去()
+    {
+        using var shell = Shell.Launch(LauncherMode.Classic);
+        Click(shell.Launcher, "Launcher_Card_Dragon");
+        Assert.True(shell.WaitForFeatureWindow(total: 1), "点一条龙卡之后没有出现功能窗");
+
+        string first = RuntimeKey(Find(shell.SingleFeatureWindow()!, "Bgi_StateText"));
+
+        // 再点一次同一张卡：窗口数量不该变，但里面的控件必须换新。
+        //
+        // 这里必须「等到变化为止」，不能点完立刻读：UIA 的 Invoke 只是把点击投给 UI 线程，
+        // 读的时候那一拍可能还没处理完——单跑常常正好来得及，和别的用例混着跑就不一定了。
+        // 实测混跑时这条会偶发红，而产品其实是对的。
+        Click(shell.Launcher, "Launcher_Card_Dragon");
+        Assert.True(shell.WaitForFeatureWindow(total: 1), "第二次点卡不该再开一扇窗");
+
+        string second = first;
+        bool swapped = WaitUntil(
+            () =>
+            {
+                AutomationElement? now = FindOrNull(shell.SingleFeatureWindow()!, "Bgi_StateText");
+                if (now is null) return false;
+                second = RuntimeKey(now);
+                return second != first;
+            },
+            TimeSpan.FromSeconds(8));
+
+        Assert.True(swapped, $"第二次点卡之后窗里的内容没有换新（一直是 {first}）");
+    }
 }
