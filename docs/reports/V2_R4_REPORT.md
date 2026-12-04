@@ -169,17 +169,57 @@ Restore → MuteGuard.Clear() → StopWatchdog()（最多 WaitForExit 3000ms）�
 
 ---
 
-## 六 还没做到 / 要注意的
+## 六 产物与验证
+
+### 6.1 本地包
+
+```
+发布\v2\DragonButler-v2-v0.1-win-x64\DragonButler.App.exe   72,354,567 B
+  FileVersion 0.1.0.0
+  ProductVersion 0.1.0+3a1dd8f39af09ca4366ecda2f4c4d49e235d7ca6
+  SHA256 E425134326A48196A427A0ADDBB37D31505E03549C629E8939B6222C8A9F1605
+发布\v2\DragonButler-v2-v0.1-win-x64.zip                    66,753,179 B
+  SHA256 26C02D0D933C0F250DE2ABE97309ABF26FA152A714DBB53F0E9E1EBAD3BA0BA2
+包内 怎么用.txt                                              11,162 B
+```
+
+`ProductVersion` 里那串 `3a1dd8f` 就是这次的合并提交，包和提交对得上。
+
+### 6.2 CI 包（真实下载验证过）
+
+run `47325146942`（`headSha=3a1dd8f`），artifact `dragonbutler-v2-150`，66,900,236 B，SHA256 `949BFC51A8532BA133F4FFBB92E4D7282CC3A3887E25C1C7945A7074ACA93F70`。
+
+下载记一笔：这台机器到 GitHub artifact 接口约 40 KB/s 且每 5 分钟必断，单次 `curl` 拿不完。**用 `-C -` 断点续传循环**，七轮拼完（0 → 12.8 → 16.5 → 26.1 → 39.2 → 52.1 → 65.3 → 66.9 MB），每轮都是 `curl: (28) Operation timed out`，只有最后一轮 `exit=0`。`--retry` 在这里没用，它只重试「连接失败」，超时中断要自己循环。
+
+解压后 `DragonButler-v2-v0.1-win-x64/DragonButler.App.exe` **72,342,414 B**，`ProductVersion=0.1.0+3a1dd8f`——包里的提交号和这一版对得上。`--mute-read` 冒烟 `exit=0`、`muted=False 音量=40%`。包内 `怎么用.txt` 5,580 字符，和本地那份同源。
+
+本地包与 CI 包差 12,153 B（72,354,567 vs 72,342,414）是自包含单文件重打包的正常差异，两边都能双击运行。
+
+### 6.3 发布前冒烟
+
+拿打好的 exe 跑一次只读入口：
+
+```
+DragonButler.App.exe --mute-read
+muted=False 音量=40% 原始=0.4
+exit=0
+```
+
+这里故意不用 `--mute-selftest`：那个会真把声音改一下再改回来。发布前只要证明「这个 exe 起得来、音频那层 COM 通」。
+
+---
+## 七 还没做到 / 要注意的
 
 1. **只静音，不黑屏**。屏幕还是亮的，任务书范围之外。
 2. **看门狗与主人同生共死的前提是「主人被结束」**。如果看门狗也被一起杀掉（任务管理器里结束进程树、硬断电），现场文件还在，下次开管家时会读到并恢复——但这一次没人替你恢复。这条写在 `Mute_Limits` 里，提示用户按静音键。
 3. **音量读不到时只能取消静音，恢复不了具体数值**（`UnknownVolume = -1`）。这时留痕写「已恢复：只是取消了静音」，不假装知道原值。
 4. **多声卡**：取的是默认多媒体输出设备（`eRender` + `eMultimedia`）。游戏如果走另一张声卡，静的不是它。
-5. **一行显示 `{StallThreshold}` 的重复**：这一档没碰挂起判定。
+5. **挂起判定没碰**。这一档只动声音，`StallThreshold` 那套逻辑原样。
+6. **v2 的标签（`m0` / `ui01` / `m1` / `r3` / `r4` …）不建 GitHub Release**。CI 的 release job 只认 `v*` 标签，这些裸名标签只产出 artifact（`.github/workflows/build.yml:289-291` 的 `if` 写死了）。本地产物放在 `发布\v2\`，CI 产物在 run 的 Artifacts 里挂着。要发正式版得另起 `v*` 标签，那一步等用户说。
 
 ---
 
-## 七 改动清单
+## 八 改动清单
 
 ### 新增
 
