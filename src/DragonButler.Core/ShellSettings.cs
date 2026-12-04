@@ -104,6 +104,21 @@ public sealed class ShellSettings
 
     /// <summary>关机前的反悔时间，默认 60 秒。</summary>
     public int ShutdownSeconds { get; set; } = ShutdownCountdown.DefaultSeconds;
+
+    /// <summary>
+    /// 一条龙运行时把系统声音静音，结束再照原样恢复。
+    ///
+    /// <para>
+    /// 默认开。这一条和上面两个开关不一样：它改的是本机的一个可逆状态，
+    /// 不改电脑的开关机行为，而且用户原话就是这个需求（半夜挂机怕吵人）。
+    /// </para>
+    ///
+    /// <para>
+    /// 恢复的是「开跑前的状态」，不是「一律取消静音」——开跑前用户自己静着音，
+    /// 结束之后仍然是静音。这一点写在 <see cref="M1.MuteRules"/> 里，有单元测试守。
+    /// </para>
+    /// </summary>
+    public bool MuteEnabled { get; set; } = true;
 }
 
 /// <summary>
