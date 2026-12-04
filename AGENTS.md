@@ -21,7 +21,7 @@ Dragon-Butler（一条龙管家）：Windows 桌面小工具，替人按下「�
 |---|---|
 | 技术栈冻结：.NET 8 + WPF；CommunityToolkit.Mvvm；Microsoft.Extensions.Hosting；xUnit；FlaUI.UIA3。不讨论、不替换 | **五件套已就位**（M0 交付）：`src/DragonButler.App` 引 `CommunityToolkit.Mvvm 8.4.0` + `Microsoft.Extensions.Hosting 8.0.1`；`tests/DragonButler.Core.Tests` 引 xUnit；`tests/DragonButler.App.UiTests` 引 `FlaUI.UIA3 5.0.0`。v1 的 `Dragon Butler/` 仍是零第三方依赖（CI 依赖审计仍在跑，只对 v2 新工程放行白名单） |
 | 核心闭环：点 → 确认 → 放手 → 喊我 → 三行字（早上报告三行：昨晚几点开跑 / 跑完没有 / 电脑几点关） | 报告已存在（`MorningReportService.RenderText`），但**不是三行**：现在是「昨天跑了这些 / 异常与处理 / 配置组执行 / 每个工具 / 合计耗时」多段式。收成三行是待做项 |
-| M 路线图：M0 骨架 → UI01 Launcher → M1 一条龙 → M2 规则引擎 → M3 失败推送（D44，最高优先级补丁）→ M4 极客模式 → M5+ 自启/最小化/托盘/设置备份/失败续跑/主题 | **M0 已完成**（`src/DragonButler.Core` / `src/DragonButler.App` / 两个测试工程 / 解决方案 / CI 双构建）。v1 已在跑真实任务的部分：一条龙、自启、启动最小化、托盘、设置备份、失败续跑、主题、失败推送。**未做：UI01 Launcher、M2 规则引擎、M4 极客模式** |
+| M 路线图：M0 骨架 → UI01 Launcher → M1 一条龙 → M2 规则引擎 → M3 失败推送（D44，最高优先级补丁）→ M4 极客模式 → M5+ 自启/最小化/托盘/设置备份/失败续跑/主题 | **M0、UI01、M1、M1R/M1R-2、R1–R4 已完成**（`src/DragonButler.Core` / `src/DragonButler.App` / 两个测试工程 / 解决方案 / CI 双构建；Launcher 窄长条与效率/经典双模式；一条龙真机判定与日志推进判定、卡住判定、失败续跑；手动停止、定时、自动关机与 60 秒反悔、开机自启、运行时静音）。v1 已在跑真实任务的部分：一条龙、自启、启动最小化、托盘、设置备份、失败续跑、主题、失败推送。**未做：M2 规则引擎、M4 极客模式，以及 M5+ 里的黑屏** |
 | 功能优先级铁律：一条龙是软件存在的理由，它完善前不做任何其他功能；定时 > 自启 > 最小化 | 一条龙已完成并在跑真实任务 |
 
 ### M0 四条拍板（2026-11-30，后续轮次一律照此）
@@ -79,7 +79,7 @@ v2 新工程不引用这些句子：关于页在 v2 / UI01b 里已改成「功�
 
 **禁做**：手势交互、全屏沉浸、内容消费型 App 的任何范式、启动动画。
 
-**现状**：当前是单窗 1080×720（`MainWindow.xaml` `Width="1080" Height="720" MinWidth="880" MinHeight="600"`，自绘标题栏 + 底部四项导航），**没有** 窄长条 Launcher、没有效率/经典双模式（`Launcher` / `效率模式` / `经典模式` 全库除三月七的进程名外零命中）。这是 UI01 那一档的活，不是现状。
+**现状**（v2，2026-12-04 实测）：窄长条 Launcher 已落地，`src/DragonButler.App/MainWindow.xaml` `Width="320" Height="672" MinWidth="280" MinHeight="360"`、`WindowChrome CaptionHeight="52"`；效率/经典双模式在 `ShellSettings.Mode`（`LauncherMode.Efficiency` 为默认），界面单选在 `MainWindow.xaml` 的「效率」/「经典」两个单选钮，`WindowManager.Mode` 负责停泊与跟随，选择落设置文件。v1 的 `Dragon Butler/` 仍是单窗 1080×720 四页签布局，冻结期不动。
 
 ## 所见即所得合规（UI/行为任务一票否决级）
 
