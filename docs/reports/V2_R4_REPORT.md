@@ -183,7 +183,7 @@ Restore → MuteGuard.Clear() → StopWatchdog()（最多 WaitForExit 3000ms）�
 包内 怎么用.txt                                              11,162 B
 ```
 
-`ProductVersion` 里那串 `50c5e7c` 就是 main 上当前的合并提交，包和提交对得上。这一版代码与 `3a1dd8f` 那次打的包只差一份报告文档，重打是为了让产物跟 HEAD 对齐。
+`ProductVersion` 里那串 `50c5e7c` 是打这个包时的 HEAD。之后 main 上只多了一个改本报告的提交（`09600d8`），`git diff --stat 50c5e7c HEAD` 只有这一份 `.md`，所以包里的程序就是当前 main 的程序。
 
 ### 6.2 CI 包（真实下载验证过）
 
