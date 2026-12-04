@@ -22,5 +22,6 @@
 | [`V2_M1R2_REPORT.md`](V2_M1R2_REPORT.md) | v2 M1R-2 真实一条龙全链路 |
 | [`V2_R3B_REPORT.md`](V2_R3B_REPORT.md) | v2 R3-B+ 开机自启动 + 真关机补测 |
 | [`V2_R4_REPORT.md`](V2_R4_REPORT.md) | v2 R4 一条龙运行时静音与恢复 |
+| [`V2_R5_REPORT.md`](V2_R5_REPORT.md) | v2 R5 一条龙运行时关屏与亮屏恢复 |
 
 说明：各历史报告正文中互相提及的 `V*_REPORT.md` 文件名（例如 `V1421_REPORT.md`、`V1451_REPORT.md` 等），现均指本目录下的同名文件；历史报告提及的 `BUILD_REPORT.md`、`PHASE1_REPORT.md`、`PHASE2_REPORT.md`、`HOTFIX0_REPORT.md` 已归档至 [`docs/archive/`](../archive/README.md)。
