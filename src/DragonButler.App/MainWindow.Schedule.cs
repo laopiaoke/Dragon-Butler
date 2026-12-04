@@ -61,6 +61,10 @@ public partial class MainWindow
                 // 而那时候正是最吵的一段。
                 MuteBeforeRun("手动开跑");
 
+                // v2 / R5：声音关掉之后再关屏。屏幕一黑用户就看不清界面，
+                // 所以放在最后——关屏之后这一屏本来也没什么可看的了。
+                ScreenBeforeRun("手动开跑");
+
                 session.StartWith(plan, now);
                 return session;
             },
@@ -73,6 +77,9 @@ public partial class MainWindow
         // v2 / R4：静音那一块排在关机下面。理由：关机是最后一道，静音属于「跑的时候怎么待着」，
         // 由近及远——先看这次跑成什么样，再看要不要静音，最后才是关机。
         host.Children.Add(BuildMuteSection());
+
+        // v2 / R5：关屏紧挨着静音。两块都是「跑的时候怎么待着」，而且恢复时是连着的两步。
+        host.Children.Add(BuildScreenSection());
 
         session.Changed -= OnBgiChanged;
         session.Changed += OnBgiChanged;
@@ -99,7 +106,21 @@ public partial class MainWindow
         //
         // v2 / R4：顺序是「先恢复声音，再挂关机倒计时」。反过来的话，用户在
         // 60 秒反悔期里点取消，会遇到「关机取消了，但声音还没回来」。
-        if (_bgi?.Supervisor.IsDecided == true) RestoreAfterRun();
+        //
+        // v2 / R5：亮屏再往前一步。完整顺序是「亮屏 → 恢复声音 → 挂关机倒计时」，
+        // 任务书点名了这一条：倒计时里点取消时，屏幕和声音都必须是已经回来的。
+        if (_bgi?.Supervisor.IsDecided == true)
+        {
+            RestoreScreenAfterRun();
+            RestoreAfterRun();
+        }
+        else
+        {
+            // 每一拍顺手问一次「用户是不是自己把屏幕碰亮了」。系统不会为这件事
+            // 发任何事件，只能靠轮询；不轮的话横条会一直写着「黑屏中」，
+            // 而屏幕其实早就亮了——那是界面在说谎。
+            _screen?.Pulse();
+        }
 
         NoteRunForShutdown();
     }
@@ -165,11 +186,16 @@ public partial class MainWindow
         // v2 / R4：和手动开跑同一个时序——先静音再启动。
         MuteBeforeRun(note);
 
+        // v2 / R5：同样和手动开跑一致，声音关掉之后再关屏。
+        ScreenBeforeRun(note);
+
         bool ok = _bgi.StartWith(plan, now, note);
         if (!ok)
         {
             // 静音成功了但没能跑起来：立刻把声音还回去，否则用户点了开始、
             // 看到「没能启动」，声音却没了——他会以为程序把电脑搞坏了。
+            // 屏幕同理，而且它的顺序在前。
+            RestoreScreenAfterRun();
             RestoreAfterRun();
         }
 

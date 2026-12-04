@@ -119,6 +119,23 @@ public sealed class ShellSettings
     /// </para>
     /// </summary>
     public bool MuteEnabled { get; set; } = true;
+
+    /// <summary>
+    /// 一条龙运行时把显示器关掉，结束再点亮。
+    ///
+    /// <para>
+    /// 默认开。理由和静音那一条一样：它动的是本机一个可逆状态，不改电脑的开关机行为，
+    /// 而且正是用户提的需求。它的风险还比静音更低——屏幕黑着的时候动一下鼠标，
+    /// Windows 自己就点亮了，不依赖我们任何一个进程还活着。
+    /// </para>
+    ///
+    /// <para>
+    /// 这里说的关屏是系统那条「关闭显示器」的路（<c>WM_SYSCOMMAND / SC_MONITORPOWER</c>），
+    /// 背光真的灭。不是盖一层黑窗口那种假黑屏——那种省不了电，还会挡住
+    /// BetterGI 要认的画面。
+    /// </para>
+    /// </summary>
+    public bool ScreenOffEnabled { get; set; } = true;
 }
 
 /// <summary>
