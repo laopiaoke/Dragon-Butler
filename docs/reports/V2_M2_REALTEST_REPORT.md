@@ -133,7 +133,8 @@ PASS C/磁盘上的 daily-run 是开着的
 
 | 文件 | 变更 |
 |---|---|
-| `scripts/m2-realtest-self-check.ps1` | 新增（约 550 行）：三段真机取证 + `Proc-Shot` 进程快照 + `Shot-Window` 窗口截图 + `Scroll-To-Text` 定位滚动 |
+| `scripts/m2-realtest-lib.ps1` | 新增（13.2 KB / 275 行）：UIA 定位、`Shot`/`Shot-Window` 截图、`Proc-Shot` 进程快照、`Scroll-To-Text` 滚动、`Start-App`/`Stop-App`/`Open-Dragon` 等公共件 |
+| `scripts/m2-realtest-self-check.ps1` | 新增（13.2 KB / 274 行）：只留参数、准备段与 A/B/C 三段取证流程，公共件靠 dot-source 引入（两个文件各自都在 20 KB 闸门以下） |
 | `src/DragonButler.App/M1/SchedulePanel.cs` | 加 `Schedule_LogHost` AutomationId（+5 行） |
 | `docs/proto/v2m2real_01..06_*.png` | 新增六张真实证据图 |
 | `docs/reports/V2_M2_REALTEST_REPORT.md` | 本文件 |
