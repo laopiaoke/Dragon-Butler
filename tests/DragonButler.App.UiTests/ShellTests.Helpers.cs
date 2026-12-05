@@ -155,6 +155,36 @@ public sealed partial class ShellTests
                 NativeMethods.SwpNoSize | NativeMethods.SwpNoZOrder);
         }
 
+        /// <summary>
+        /// 直接挪那扇功能窗，模拟「用户把它拖走了」。
+        ///
+        /// <para>
+        /// 走 <c>SetWindowPos</c> 而不是模拟鼠标拖动：真拖动是系统的同步循环，
+        /// UIA 脚本驱动不了；而这里要验的是「挪了之后程序怎么反应」，
+        /// 位置变更事件<b>一样会触发</b>，被验的那条逻辑照跑。
+        /// </para>
+        /// <para>
+        /// 效率模式下它不该动成——所以这条同时是「拖不动」的验证手段；
+        /// 经典模式下它就该老老实实待在挪到的位置。
+        /// </para>
+        /// </summary>
+        internal void MoveFeatureBy(int dx, int dy)
+        {
+            Window? window = SingleFeatureWindow();
+            if (window == null) return;
+
+            var rect = window.BoundingRectangle;
+            nint handle = (nint)window.Properties.NativeWindowHandle.Value;
+            NativeMethods.SetWindowPos(
+                handle,
+                nint.Zero,
+                (int)rect.Left + dx,
+                (int)rect.Top + dy,
+                0,
+                0,
+                NativeMethods.SwpNoSize | NativeMethods.SwpNoZOrder);
+        }
+
         public void Dispose()
         {
             TryKill(_process);

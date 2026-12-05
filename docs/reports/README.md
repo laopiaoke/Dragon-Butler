@@ -24,5 +24,6 @@
 | [`V2_R4_REPORT.md`](V2_R4_REPORT.md) | v2 R4 一条龙运行时静音与恢复 |
 | [`V2_R5_REPORT.md`](V2_R5_REPORT.md) | v2 R5 一条龙运行时关屏与亮屏恢复 |
 | [`V2_E1_REPORT.md`](V2_E1_REPORT.md) | v2 E1 效率模式做真（跟随本体）+ 模式小按键 |
+| [`V2_E1R_REPORT.md`](V2_E1R_REPORT.md) | v2 E1-R 效率模式真合并：接缝收边、功能窗拖不走、分辨率推演 |
 
 说明：各历史报告正文中互相提及的 `V*_REPORT.md` 文件名（例如 `V1421_REPORT.md`、`V1451_REPORT.md` 等），现均指本目录下的同名文件；历史报告提及的 `BUILD_REPORT.md`、`PHASE1_REPORT.md`、`PHASE2_REPORT.md`、`HOTFIX0_REPORT.md` 已归档至 [`docs/archive/`](../archive/README.md)。
