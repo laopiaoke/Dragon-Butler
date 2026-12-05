@@ -154,6 +154,9 @@ internal static class SchedulePanel
         host.Children.Add(logSummary);
 
         var logHost = new StackPanel { Margin = new Thickness(0, 4, 0, 0) };
+        // v2 / M2 补测：记录区要给个标识。取证脚本要能把它滚进视野再截图——
+        // 否则「规则触发」那条永远在视口下面，截图里看不见，等于没有证据。
+        AutomationProperties.SetAutomationId(logHost, "Schedule_LogHost");
         host.Children.Add(logHost);
 
         // 先把刷新逻辑放进一个变量：C# 不许在 lambda 里碰 out 参数，
