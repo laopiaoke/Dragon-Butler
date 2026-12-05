@@ -139,6 +139,25 @@ public sealed class ShellSettings
     /// </para>
     /// </summary>
     public bool ScreenOffEnabled { get; set; } = true;
+
+    /// <summary>
+    /// 规则表（v2 / M2）。「如果……就……」的清单，第一版只有内置的两条。
+    ///
+    /// <para>
+    /// 老设置文件里没有这个键，读出来是空表；<see cref="M2.RuleSeed.Normalize"/> 会按
+    /// 「定时启动」「跑完关机」两个老开关把内置规则补回去。所以升级不会让人
+    /// 「一打开发现定时没了」——老开关还在，规则只是它的另一张皮。
+    /// </para>
+    ///
+    /// <para>
+    /// 反向也成立：退回老版本时这个键被忽略，<c>ScheduleEnabled</c> / <c>ScheduleTime</c>
+    /// 仍然写着同样的值，定时照常工作，只是用户自定义的规则看不见了。
+    /// </para>
+    /// </summary>
+    public List<M2.RuleDefinition> Rules { get; set; } = new();
+
+    /// <summary>规则表格式版本。本版写 1，暂不读——留给以后改结构时分流。</summary>
+    public int RulesVersion { get; set; } = M2.RuleSeed.CurrentVersion;
 }
 
 /// <summary>
@@ -181,9 +200,10 @@ public sealed class ShellSettingsStore
     {
         try
         {
-            if (!File.Exists(Path)) return new ShellSettings();
-            return JsonSerializer.Deserialize<ShellSettings>(File.ReadAllText(Path), Options)
+            if (!File.Exists(Path)) return Normalized(new ShellSettings());
+            ShellSettings loaded = JsonSerializer.Deserialize<ShellSettings>(File.ReadAllText(Path), Options)
                    ?? new ShellSettings();
+            return Normalized(loaded);
         }
         catch (JsonException)
         {
@@ -200,10 +220,27 @@ public sealed class ShellSettingsStore
         }
     }
 
+    /// <summary>
+    /// 读出来的设置先过一遍内置规则补齐。老文件里没有 <c>Rules</c> 键，靠这一步补上，
+    /// 否则「升级之后定时还在、但规则表是空的」会让引擎认为到点了没有该做的事。
+    /// </summary>
+    private static ShellSettings Normalized(ShellSettings settings)
+    {
+        M2.RuleSeed.Normalize(settings);
+        return settings;
+    }
+
     public void Save(ShellSettings settings)
     {
         string? dir = System.IO.Path.GetDirectoryName(Path);
         if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
+        // v2 / M2：写盘之前把规则表和那几个老开关对齐一次。
+        //
+        // 放在仓库这一层，是因为「界面上的勾」和「规则里的开关」必须永远是同一个值，
+        // 而这个文件是唯一的出入口——散在几个界面回调里对齐，早晚会漏一处。
+        M2.RuleSeed.Normalize(settings);
+        M2.RuleSeed.Project(settings);
+
         File.WriteAllText(Path, JsonSerializer.Serialize(settings, Options));
     }
 }

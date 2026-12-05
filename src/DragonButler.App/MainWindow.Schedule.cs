@@ -144,7 +144,13 @@ public partial class MainWindow
         // 两趟同时开会在同一台判定机上互相覆盖留痕。
         _schedule.BusyCheck = () => _bgi?.IsRunning == true;
 
-        _schedule.Fire += StartDragonBySchedule;
+        // v2 / M2：到点不再直接开跑，先问规则表「这个点该做什么」。
+        //
+        // 迁移的落点就在这一行：原来是 _schedule.Fire += StartDragonBySchedule，
+        // 现在改成经引擎转一层。引擎认出的规则 daily-run，动作是「开跑一条龙」，
+        // 执行起来仍然调 StartDragonBySchedule——所以行为和老版本一致，
+        // 只是「什么时候跑」这件事从写死的 wiring 变成了可读的规则。
+        _schedule.Fire += FireScheduleRules;
 
         _schedule.Skipped += message =>
         {
@@ -166,7 +172,7 @@ public partial class MainWindow
     /// 换成另一个对象——否则界面上会同时存在两条时间线。
     /// </para>
     /// </summary>
-    private void StartDragonBySchedule()
+    private string? StartDragonBySchedule()
     {
         DateTimeOffset now = DateTimeOffset.Now;
         _bgi ??= new BgiRunSession("一条龙", new NoChannelPushSink(), DragonThreshold(_store.Load()));
@@ -177,7 +183,7 @@ public partial class MainWindow
             // 界面上还是「还没有记录」——用户看到的和程序知道的不是一回事。
             SchedulePanel.Note("到点了，但上一趟还在跑，这一轮跳过。");
             _scheduleRefresh?.Invoke();
-            return;
+            return "上一趟还在跑，这一轮跳过。";
         }
 
         BgiRunPlan plan = BgiRunPlan.For(DragonConfig.Executable, DragonConfig.ConfigName, now);
@@ -205,6 +211,10 @@ public partial class MainWindow
 
         _bgiRefresh?.Invoke();
         _scheduleRefresh?.Invoke();
+
+        // v2 / M2：返回给规则引擎看。null = 开跑了；非空 = 没能开跑的那句原因。
+        // 不写成 bool，是因为留痕要的是「为什么没跑」而不是「没跑」。
+        return ok ? null : _bgi.StartError ?? "没能开起来，原因见窗口里那一行";
     }
 
     /// <summary>造出「定时启动」那一块，并把它接进当前的刷新链。</summary>

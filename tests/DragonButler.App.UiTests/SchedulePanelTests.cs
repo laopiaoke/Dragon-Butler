@@ -1,5 +1,6 @@
 using System;
 using System.Threading;
+using DragonButler.Core.M2;
 using DragonButler.Core;
 using DragonButler.Core.M1;
 using FlaUI.Core.AutomationElements;
@@ -87,6 +88,14 @@ public sealed partial class ShellTests
         ShellSettings onDisk = new ShellSettingsStore(shell.SettingsPath).Load();
         Assert.True(onDisk.ScheduleEnabled);
         Assert.Equal("03:07", onDisk.ScheduleTime);
+
+        // v2 / M2：界面上那一份和规则里那一份必须是同一个值。定时这一环现在走规则
+        // 引擎，所以「保存成功」得同时体现在 Rules 里，而不只是老字段。
+        RuleDefinition daily = Assert.Single(onDisk.Rules);
+        Assert.Equal(RuleSeed.DailyRunId, daily.Id);
+        Assert.True(daily.Enabled);
+        Assert.Equal(RuleTriggerKind.AtTime, daily.Trigger.Kind);
+        Assert.Equal("03:07", daily.Trigger.Time);
     }
 
     [Fact]
@@ -114,6 +123,11 @@ public sealed partial class ShellTests
         ShellSettings onDisk = new ShellSettingsStore(shell.SettingsPath).Load();
         Assert.False(onDisk.ScheduleEnabled);
         Assert.Equal("04:15", onDisk.ScheduleTime);
+
+        // 取消只是把开关关掉，规则这条还在、时间也还留着。
+        RuleDefinition daily = Assert.Single(onDisk.Rules);
+        Assert.False(daily.Enabled);
+        Assert.Equal("04:15", daily.Trigger.Time);
     }
 
     [Fact]

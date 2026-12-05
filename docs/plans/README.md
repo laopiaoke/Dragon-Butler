@@ -12,3 +12,4 @@
 | [`v2-test-inventory.md`](v2-test-inventory.md) | v2 坑位地图：84 个探针入口 + S1–S15 签名 + v1 已知坑，按 M 轮次索引 |
 | [`ui-reference-qq.md`](ui-reference-qq.md) | QQ 界面实测数值（320×672 长条、左栏 98、头像 48、圆角 2），UI01 的布局依据 |
 | [`m1-criteria.md`](m1-criteria.md) | M1 判据清单：11/27 三故障（X-05 定时未触发 / X-06 崩溃未判定 / X-07 七小时盲区）逐条转成可机器判定的验收标准，M1 任务书的直接输入 |
+| [`v2-rule-engine.md`](v2-rule-engine.md) | v2 M2 规则引擎一页设计：规则形态、并发策略、迁移边界与兼容 |
