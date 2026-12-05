@@ -73,7 +73,7 @@ public sealed partial class ShellTests
     [Fact]
     public void 效率模式_连点三张卡_窗口数恒为二()
     {
-        using var shell = Shell.Launch(LauncherMode.Efficiency, follow: true);
+        using var shell = Shell.Launch(LauncherMode.Efficiency);
 
         foreach (string card in new[] { "Launcher_Card_Demo", "Launcher_Card_Settings", "Launcher_Card_About" })
         {
@@ -90,7 +90,7 @@ public sealed partial class ShellTests
     [Fact]
     public void 效率模式_换卡只换内容不换窗()
     {
-        using var shell = Shell.Launch(LauncherMode.Efficiency, follow: true);
+        using var shell = Shell.Launch(LauncherMode.Efficiency);
 
         Click(shell.Launcher, "Launcher_Card_Demo");
         Assert.True(shell.WaitForFeatureWindow(total: 1), "点演示卡之后没有出现功能窗");
@@ -120,7 +120,7 @@ public sealed partial class ShellTests
     [Fact]
     public void 关掉功能窗_主程序还活着()
     {
-        using var shell = Shell.Launch(LauncherMode.Efficiency, follow: true);
+        using var shell = Shell.Launch(LauncherMode.Efficiency);
         Click(shell.Launcher, "Launcher_Card_Demo");
         Assert.True(shell.WaitForFeatureWindow(total: 1));
 
@@ -137,7 +137,7 @@ public sealed partial class ShellTests
     [Fact]
     public void 效率模式_功能窗贴着启动器右边缘()
     {
-        using var shell = Shell.Launch(LauncherMode.Efficiency, follow: true);
+        using var shell = Shell.Launch(LauncherMode.Efficiency);
         Click(shell.Launcher, "Launcher_Card_Demo");
         Assert.True(shell.WaitForFeatureWindow(total: 1));
         Thread.Sleep(Settle);
@@ -156,7 +156,7 @@ public sealed partial class ShellTests
     [Fact]
     public void 拖动启动器_效率模式下停泊窗跟着走()
     {
-        using var shell = Shell.Launch(LauncherMode.Efficiency, follow: true);
+        using var shell = Shell.Launch(LauncherMode.Efficiency);
         Click(shell.Launcher, "Launcher_Card_Demo");
         Assert.True(shell.WaitForFeatureWindow(total: 1));
         Thread.Sleep(Settle);
@@ -174,20 +174,150 @@ public sealed partial class ShellTests
         Assert.True(shell.Launcher.BoundingRectangle.Left > launcherBefore.Left);
     }
 
+    /// <summary>
+    /// v2 / E1 的核心验收：连拖三百多像素、分三段走，每一段停下来都要还是贴着。
+    ///
+    /// <para>
+    /// 只拖一次是测不出问题的：逐帧累加位移量那种写法，单次拖动看起来完全正常，
+    /// 误差是拖到屏幕边缘被夹回工作区之后才留在偏移里的。所以这里走「往右 → 再往右 →
+    /// 往左回来」，每次都比一遍相对偏移。
+    /// </para>
+    /// </summary>
     [Fact]
-    public void 关掉跟随_拖动启动器不带动停泊窗()
+    public void 效率模式_连续拖动三段_每一段都还贴着()
     {
-        using var shell = Shell.Launch(LauncherMode.Efficiency, follow: false);
+        using var shell = Shell.Launch(LauncherMode.Efficiency);
         Click(shell.Launcher, "Launcher_Card_Demo");
         Assert.True(shell.WaitForFeatureWindow(total: 1));
         Thread.Sleep(Settle);
 
         Window docked = shell.SingleFeatureWindow()!;
-        var before = docked.BoundingRectangle;
+        (int dx, int dy) Offset()
+        {
+            var l = shell.Launcher.BoundingRectangle;
+            var f = docked.BoundingRectangle;
+            return ((int)(f.Left - l.Left), (int)(f.Top - l.Top));
+        }
+
+        (int dx, int dy) first = Offset();
+
+        foreach ((int mx, int my) in new[] { (60, 40), (60, 40), (-90, -30) })
+        {
+            shell.MoveLauncherBy(mx, my);
+            Thread.Sleep(Settle + Settle);
+
+            (int dx, int dy) now = Offset();
+            // 2px 容差：这台机器缩放 1.5，UIA 报物理像素、WPF 记逻辑像素，来回换算会取整。
+            Assert.InRange(now.dx, first.dx - 2, first.dx + 2);
+            Assert.InRange(now.dy, first.dy - 2, first.dy + 2);
+        }
+    }
+
+    /// <summary>
+    /// 效率模式没有「不跟随」这一档——那个开关是「假模式」的来源，已经从设置里删掉。
+    /// 这条守着它别被偷偷加回来：界面上不该再有那个复选框。
+    /// </summary>
+    [Fact]
+    public void 效率模式_界面上没有跟随开关()
+    {
+        using var shell = Shell.Launch(LauncherMode.Efficiency);
+        Click(shell.Launcher, "Launcher_Card_Settings");
+        Assert.True(shell.WaitForFeatureWindow(total: 1));
+        Thread.Sleep(Settle);
+
+        Window settings = shell.SingleFeatureWindow()!;
+        Assert.Null(FindOrNull(settings, "Settings_FollowToggle"));
+    }
+
+    /// <summary>
+    /// 两个模式来回切：效率 → 经典 → 效率 → 经典，最后窗口数和贴靠关系都要对，
+    /// 不许留下没人管的散窗。
+    /// </summary>
+    [Fact]
+    public void 两种模式来回切三次_不留残窗且仍然贴着()
+    {
+        using var shell = Shell.Launch(LauncherMode.Efficiency);
+        Click(shell.Launcher, "Launcher_Card_Demo");
+        Assert.True(shell.WaitForFeatureWindow(total: 1));
+        Thread.Sleep(Settle);
+
+        for (int i = 0; i < 3; i++)
+        {
+            Select(shell.Launcher, "Launcher_ModeToggle_Classic");
+            Thread.Sleep(Settle + Settle);
+            Assert.Equal(1, shell.CountFeatureWindows());
+
+            Select(shell.Launcher, "Launcher_ModeToggle_Efficiency");
+            Thread.Sleep(Settle + Settle);
+            Assert.Equal(1, shell.CountFeatureWindows());
+            Assert.Equal(2, shell.CountAppWindows());
+        }
+
+        var launcher = shell.Launcher.BoundingRectangle;
+        Window docked = shell.SingleFeatureWindow()!;
+        var box = docked.BoundingRectangle;
+        Assert.InRange(box.Left, launcher.Right - 1, launcher.Right + 1);
+        Assert.InRange(box.Top, launcher.Top - 1, launcher.Top + 1);
+    }
+
+    /// <summary>小按键：当前那一档必须是选中态，另一档不是。一眼能看出来是这个意思。</summary>
+    [Fact]
+    public void 模式小按键_当前那一档是选中的()
+    {
+        using var shell = Shell.Launch(LauncherMode.Efficiency);
+        Thread.Sleep(Settle);
+
+        var efficiency = Find(shell.Launcher, "Launcher_ModeToggle_Efficiency");
+        var classic = Find(shell.Launcher, "Launcher_ModeToggle_Classic");
+
+        Assert.True(efficiency.Patterns.SelectionItem.PatternOrDefault?.IsSelected.ValueOrDefault ?? false,
+            "效率模式下「效」那个小按键没有选中");
+        Assert.False(classic.Patterns.SelectionItem.PatternOrDefault?.IsSelected.ValueOrDefault ?? false,
+            "效率模式下「经」不该是选中的");
+
+        Select(shell.Launcher, "Launcher_ModeToggle_Classic");
+        Thread.Sleep(Settle);
+
+        var efficiency2 = Find(shell.Launcher, "Launcher_ModeToggle_Efficiency");
+        var classic2 = Find(shell.Launcher, "Launcher_ModeToggle_Classic");
+        Assert.False(efficiency2.Patterns.SelectionItem.PatternOrDefault?.IsSelected.ValueOrDefault ?? false);
+        Assert.True(classic2.Patterns.SelectionItem.PatternOrDefault?.IsSelected.ValueOrDefault ?? false);
+    }
+
+    /// <summary>小按键必须有悬停提示——只有「效」「经」一个字，不解释没人知道是什么。</summary>
+    [Fact]
+    public void 模式小按键_有悬停说明()
+    {
+        using var shell = Shell.Launch(LauncherMode.Efficiency);
+        Thread.Sleep(Settle);
+
+        string efficiencyHelp = Find(shell.Launcher, "Launcher_ModeToggle_Efficiency")
+            .Properties.HelpText.ValueOrDefault ?? "";
+        string classicHelp = Find(shell.Launcher, "Launcher_ModeToggle_Classic")
+            .Properties.HelpText.ValueOrDefault ?? "";
+
+        Assert.Contains("贴在启动器右边", efficiencyHelp, StringComparison.Ordinal);
+        Assert.Contains("各拖各的", classicHelp, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// 经典模式的对照：同一个「拖启动器」动作，功能窗不许跟着动。
+    /// 和上面那条成对——两档对同一动作给出不同结果，「双模式」才是真的。
+    /// </summary>
+    [Fact]
+    public void 经典模式_拖启动器不带功能窗()
+    {
+        using var shell = Shell.Launch(LauncherMode.Classic);
+        Click(shell.Launcher, "Launcher_Card_Demo");
+        Assert.True(shell.WaitForFeatureWindow(total: 1));
+        Thread.Sleep(Settle);
+
+        Window classic = shell.SingleFeatureWindow()!;
+        var before = classic.BoundingRectangle;
         shell.MoveLauncherBy(-80, -50);
         Thread.Sleep(Settle + Settle);
 
-        var after = docked.BoundingRectangle;
+        var after = classic.BoundingRectangle;
 
         // 容差 3px 而不是 1px：这台机器缩放 1.5，UIA 报的 BoundingRectangle 是物理像素、
         // WPF 记的是逻辑像素，来回换算会取整；再加上混跑时窗口重绘偶尔慢一拍，
@@ -203,7 +333,7 @@ public sealed partial class ShellTests
     [Fact]
     public void 经典模式_每张卡各自一扇窗()
     {
-        using var shell = Shell.Launch(LauncherMode.Classic, follow: true);
+        using var shell = Shell.Launch(LauncherMode.Classic);
 
         Click(shell.Launcher, "Launcher_Card_Demo");
         Assert.True(shell.WaitForFeatureWindow(total: 1));
@@ -218,7 +348,7 @@ public sealed partial class ShellTests
     [Fact]
     public void 经典切回效率_多扇窗收敛回一扇()
     {
-        using var shell = Shell.Launch(LauncherMode.Classic, follow: true);
+        using var shell = Shell.Launch(LauncherMode.Classic);
 
         Click(shell.Launcher, "Launcher_Card_Demo");
         Assert.True(shell.WaitForFeatureWindow(total: 1));
@@ -236,7 +366,7 @@ public sealed partial class ShellTests
     [Fact]
     public void 切到经典模式_窗口不再贴在启动器边上()
     {
-        using var shell = Shell.Launch(LauncherMode.Efficiency, follow: true);
+        using var shell = Shell.Launch(LauncherMode.Efficiency);
         Click(shell.Launcher, "Launcher_Card_Demo");
         Assert.True(shell.WaitForFeatureWindow(total: 1));
         Thread.Sleep(Settle);
@@ -256,16 +386,20 @@ public sealed partial class ShellTests
             $"切到经典模式后窗口仍然贴在 ({box.Left},{box.Top})");
     }
 
+    /// <summary>
+    /// 模式落盘，重开还是上次那档。
+    /// v2 / E1：这里原来还断言 <c>onDisk.FollowLauncher</c>——那个开关已从设置里删掉，
+    /// 「效率模式 = 贴着走」不再是可选项，没有第二个状态要验。
+    /// </summary>
     [Fact]
-    public void 模式与跟随开关会落盘_重开还是上次那档()
+    public void 模式会落盘_重开还是上次那档()
     {
-        using var shell = Shell.Launch(LauncherMode.Efficiency, follow: true);
+        using var shell = Shell.Launch(LauncherMode.Efficiency);
         Select(shell.Launcher, "Launcher_ModeToggle_Classic");
         Thread.Sleep(Settle);
 
         ShellSettings onDisk = new ShellSettingsStore(shell.SettingsPath).Load();
         Assert.Equal(LauncherMode.Classic, onDisk.Mode);
-        Assert.True(onDisk.FollowLauncher);
     }
 
     [Fact]

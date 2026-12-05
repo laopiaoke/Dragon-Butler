@@ -37,7 +37,7 @@ public sealed partial class ShellTests
         internal string SettingsPath { get; }
         internal Window Launcher { get; }
 
-        internal static Shell Launch(LauncherMode mode = LauncherMode.Efficiency, bool follow = true, int attempt = 1)
+        internal static Shell Launch(LauncherMode mode = LauncherMode.Efficiency, int attempt = 1)
         {
             string settingsPath = Path.Combine(
                 Path.GetTempPath(),
@@ -45,8 +45,11 @@ public sealed partial class ShellTests
                 "shell-test-" + Guid.NewGuid().ToString("N")[..8] + ".json");
             Directory.CreateDirectory(Path.GetDirectoryName(settingsPath)!);
 
+            // v2 / E1：这里原来还写一个 FollowLauncher 字段。那个开关是「假模式」的来源——
+            // 效率模式下把它关掉，拖动就不跟了，和经典模式一模一样。开关已从设置里删掉，
+            // 现在「效率模式 = 贴着走」是定义，测试只决定模式。
             var store = new ShellSettingsStore(settingsPath);
-            store.Save(new ShellSettings { Mode = mode, FollowLauncher = follow });
+            store.Save(new ShellSettings { Mode = mode });
 
             var psi = new ProcessStartInfo(LocateAppExe())
             {
@@ -85,7 +88,7 @@ public sealed partial class ShellTests
                 // 5 次而不是 3 次：这台机器同时开着 IDE 和浏览器时，UIA 建树会慢到
                 // 一次 25 秒都等不到。判据没变，只把重试次数放宽。
                 if (attempt >= 5) throw new InvalidOperationException("启动器连续 5 次没有把卡片交给 UIA");
-                return Launch(mode, follow, attempt + 1);
+                return Launch(mode, attempt + 1);
             }
 
             Thread.Sleep(Settle);

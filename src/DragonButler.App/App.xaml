@@ -84,6 +84,45 @@
             <Setter Property="Foreground" Value="#FF8A8F99" />
         </Style>
 
+        <!-- v2 / E1：窗口摆法的小按键。
+             原来那对「效率 / 经典」是撑满半张卡宽的胶囊，占掉一整行高度。
+             这里缩成 22×22 的方块，只放一个字；选中的那块亮蓝，没选中的是暗灰。
+             悬停提示与无障碍说明在 XAML 里逐项写清（ToolTip + HelpText）。-->
+        <Style x:Key="ModeMiniButton" TargetType="RadioButton">
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RadioButton">
+                        <Border x:Name="Chip"
+                                Width="22"
+                                Height="22"
+                                Background="#FF222222"
+                                BorderBrush="#FF2F2F2F"
+                                BorderThickness="1"
+                                CornerRadius="2"
+                                Cursor="Hand">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Chip" Property="Background" Value="#FF2A2A2A" />
+                                <Setter TargetName="Chip" Property="BorderBrush" Value="#FF4A8DE8" />
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Chip" Property="Background" Value="#FF3A7DD8" />
+                                <Setter TargetName="Chip" Property="BorderBrush" Value="#FF4A8DE8" />
+                                <Setter Property="Foreground" Value="White" />
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="False">
+                                <Setter Property="Foreground" Value="#FF8A8F99" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+            <Setter Property="FontSize" Value="10.5" />
+            <Setter Property="Foreground" Value="#FF8A8F99" />
+        </Style>
+
         <Style x:Key="GhostBarButton" TargetType="Button">
             <Setter Property="Template">
                 <Setter.Value>
