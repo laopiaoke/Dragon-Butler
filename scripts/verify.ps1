@@ -144,7 +144,7 @@ try {
     if (-not $SkipUi) {
         Step 'v2 真启动（FlaUI：关于页说明 → 点退出 → 进程退出）'
         # 不带 --no-build：上面只编了主工程和探针，UiTests 自己的程序集如果照旧复用，
-        # 它引用的 DragonButler.App.exe 可能是拆分前的旧产物——本地单跑 dotnet test 会重编所以永远绿，
+        # 它引用的 JSimpleTool.exe 可能是拆分前的旧产物——本地单跑 dotnet test 会重编所以永远绿，
         # 进了闸门就是红的。这一条是实测踩出来的：拆完 partial 推 main 就在这里被拦。
         $uiTestOut = (dotnet test "tests\DragonButler.App.UiTests\DragonButler.App.UiTests.csproj" `
                           -c Release --logger "trx;LogFileName=ui-fail.trx" 2>&1 | Out-String)
@@ -173,10 +173,10 @@ try {
                             Select-Object -First 10 | Out-String)
             }
         }
-        $left = @(Get-Process DragonButler.App -ErrorAction SilentlyContinue)
+        $left = @(Get-Process JSimpleTool -ErrorAction SilentlyContinue)
         if ($left.Count -gt 0) {
             $fail += 'v2 真启动：残留进程'
-            Write-Host "  残留 $($left.Count) 个 DragonButler.App 进程" -ForegroundColor Red
+            Write-Host "  残留 $($left.Count) 个 JSimpleTool 进程" -ForegroundColor Red
             $left | ForEach-Object { try { $_.Kill() } catch { } }
         }
     }

@@ -11,7 +11,7 @@ namespace DragonButler.App.UiTests;
 /// <summary>
 /// v2 冒烟测试：真启动 App，点开「关于」看说明文字与版本号，退出，断言进程干净结束。
 ///
-/// 这不是「渲染截图」——它起的是真的 <c>DragonButler.App.exe</c>，
+/// 这不是「渲染截图」——它起的是真的 <c>JSimpleTool.exe</c>，
 /// 拿到的是真的 HWND，截图来自屏幕。无头渲染证明不了进程会退出，这条能。
 ///
 /// <para>
@@ -190,7 +190,7 @@ public sealed partial class UiSmokeTests
             foreach (AutomationElement child in automation.GetDesktop().FindAllChildren())
             {
                 if (child.Properties.ProcessId.ValueOrDefault != processId) continue;
-                if (child.Name != "一条龙管家") continue;
+                if (child.Name != "J的简单工具") continue;
 
                 AutomationElement? exit = child.FindFirstDescendant(cf => cf.ByAutomationId(ExitButtonId));
                 exit?.AsButton().Invoke();
@@ -237,7 +237,7 @@ public sealed partial class UiSmokeTests
             if (Directory.Exists(candidate))
             {
                 string? exe = Directory
-                    .EnumerateFiles(candidate, "DragonButler.App.exe", SearchOption.AllDirectories)
+                    .EnumerateFiles(candidate, "JSimpleTool.exe", SearchOption.AllDirectories)
                     .OrderByDescending(File.GetLastWriteTimeUtc)
                     .FirstOrDefault();
                 if (exe is not null) return exe;
@@ -245,7 +245,7 @@ public sealed partial class UiSmokeTests
             dir = Path.GetDirectoryName(dir);
         }
         throw new FileNotFoundException(
-            "找不到 DragonButler.App.exe。UI 测试要求先构建 App 项目；" +
+            "找不到 JSimpleTool.exe。UI 测试要求先构建 App 项目；" +
             "从测试目录往上 8 层都没找到 src/DragonButler.App/bin。");
     }
 

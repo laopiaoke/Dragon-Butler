@@ -62,7 +62,7 @@ function RunKey() {
 }
 
 function Start-Launcher() {
-    $exe = (Get-ChildItem 'src\DragonButler.App\bin\Release' -Recurse -Filter 'DragonButler.App.exe' |
+    $exe = (Get-ChildItem 'src\DragonButler.App\bin\Release' -Recurse -Filter 'JSimpleTool.exe' |
         Sort-Object LastWriteTime -Descending | Select-Object -First 1).FullName
     $psi = New-Object System.Diagnostics.ProcessStartInfo
     $psi.FileName = $exe
@@ -81,10 +81,10 @@ function Check([string]$name, [bool]$ok, [string]$detail) {
 }
 
 # ---------- 第 1 步：杀掉重开，开关还在 ----------
-Get-Process -Name 'DragonButler.App' -ErrorAction SilentlyContinue | Stop-Process -Force
+Get-Process -Name 'JSimpleTool' -ErrorAction SilentlyContinue | Stop-Process -Force
 Start-Sleep -Milliseconds 600
 $proc = Start-Launcher
-$launcher = Top-Window '一条龙管家'
+$launcher = Top-Window 'J的简单工具'
 Invoke-El (Find-ById $launcher 'Launcher_Card_Settings')
 Start-Sleep -Milliseconds 1200
 $settings = Top-Window '设置'
@@ -117,7 +117,7 @@ Check '再打开之后开关是开的' ($back -eq 'On') "开关=$back"
 $s2 = Get-Content (Join-Path $env:LOCALAPPDATA 'DragonButler\v2\shell.json') -Encoding UTF8 -Raw | ConvertFrom-Json
 Check '再打开之后磁盘记的是开' ($s2.AutoStartEnabled -eq $true) "shell.json AutoStartEnabled=$($s2.AutoStartEnabled)"
 
-Get-Process -Name 'DragonButler.App' -ErrorAction SilentlyContinue | Stop-Process -Force
+Get-Process -Name 'JSimpleTool' -ErrorAction SilentlyContinue | Stop-Process -Force
 Write-Host ''
 Write-Host ("RESULT autostart fails={0}" -f $fails)
 exit $(if ($fails -eq 0) { 0 } else { 1 })

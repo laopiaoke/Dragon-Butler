@@ -15,7 +15,7 @@
     要启动的 exe 路径。
 #>
 param(
-    [string]$Exe = 'C:\Desktop\Dragon-Butler\发布\v2\DragonButler-v2-v0.1-win-x64\DragonButler.App.exe'
+    [string]$Exe = 'C:\Desktop\Dragon-Butler\发布\v2\JSimpleTool-v2-v0.2-win-x64\JSimpleTool.exe'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -32,7 +32,7 @@ function Get-AppWindow([int]$processId, [int]$waitSeconds = 30) {
     while ((Get-Date) -lt $deadline) {
         $wins = $root.FindAll([System.Windows.Automation.TreeScope]::Children, $cond)
         foreach ($w in $wins) {
-            if ($w.Current.Name -eq '一条龙管家') { return $w }
+            if ($w.Current.Name -eq 'J的简单工具') { return $w }
         }
         Start-Sleep -Milliseconds 300
     }
@@ -81,7 +81,7 @@ function Find-FeatureWindow([int]$processId, [int]$waitSeconds = 20) {
     while ((Get-Date) -lt $deadline) {
         $wins = $root.FindAll([System.Windows.Automation.TreeScope]::Children, $cond)
         foreach ($w in $wins) {
-            if ($w.Current.Name -ne '一条龙管家') { return $w }
+            if ($w.Current.Name -ne 'J的简单工具') { return $w }
         }
         Start-Sleep -Milliseconds 300
     }
@@ -91,7 +91,7 @@ function Find-FeatureWindow([int]$processId, [int]$waitSeconds = 20) {
 Write-Host '== R3-B+ 联调准备 =='
 if (-not (Test-Path $Exe)) { throw "找不到 $Exe" }
 
-Get-Process -Name 'DragonButler.App' -ErrorAction SilentlyContinue | Stop-Process -Force
+Get-Process -Name 'JSimpleTool' -ErrorAction SilentlyContinue | Stop-Process -Force
 Start-Sleep -Milliseconds 500
 
 $proc = Start-Process -FilePath $Exe -PassThru

@@ -224,7 +224,7 @@ function Top-Window([string]$title) {
 }
 
 function Start-Butler() {
-    Get-Process -Name 'DragonButler.App' -ErrorAction SilentlyContinue | Stop-Process -Force
+    Get-Process -Name 'JSimpleTool' -ErrorAction SilentlyContinue | Stop-Process -Force
     Start-Sleep -Milliseconds 600
 
     $psi = New-Object System.Diagnostics.ProcessStartInfo
@@ -234,7 +234,7 @@ function Start-Butler() {
     $proc = [System.Diagnostics.Process]::Start($psi)
     Note ('启动器 pid=' + $proc.Id)
 
-    $launcher = Top-Window '一条龙管家'
+    $launcher = Top-Window 'J的简单工具'
     Invoke-El (Find-ById $launcher 'Launcher_Card_Dragon')
     Start-Sleep -Milliseconds 1200
     $dragon = Top-Window '一条龙'
@@ -255,7 +255,7 @@ function Stop-Butler($shell) {
     # 所以：只杀主人 → 等两秒让看门狗看见主人没了、自己收尾 → 再兜底清漏网的。
     try { if ($shell -and $shell.Process -and -not $shell.Process.HasExited) { $shell.Process.Kill() } } catch { }
     Start-Sleep -Seconds 2
-    $left = @(Get-Process -Name 'DragonButler.App' -ErrorAction SilentlyContinue)
+    $left = @(Get-Process -Name 'JSimpleTool' -ErrorAction SilentlyContinue)
     if ($left.Count -gt 0) {
         $left | Stop-Process -Force
         Start-Sleep -Milliseconds 500

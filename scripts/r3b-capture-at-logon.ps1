@@ -24,7 +24,7 @@ $report = [ordered]@{
 }
 
 # 1) 管家自己起来了没：进程启动时间要晚于开机时间，且差得不多。
-$app = Get-Process -Name 'DragonButler.App' -ErrorAction SilentlyContinue |
+$app = Get-Process -Name 'JSimpleTool' -ErrorAction SilentlyContinue |
        Sort-Object StartTime | Select-Object -First 1
 if ($app) {
     $lag = [int]($app.StartTime - $boot).TotalSeconds
@@ -113,7 +113,7 @@ if (Test-Path $bgi) {
 
 # 6) 顺手记一下此刻还有哪些相关进程活着。
 $report.processes = @(
-    Get-Process -Name 'DragonButler.App','BetterGI','YuanShen','YuanShen_B' -ErrorAction SilentlyContinue |
+    Get-Process -Name 'JSimpleTool','BetterGI','YuanShen','YuanShen_B' -ErrorAction SilentlyContinue |
     ForEach-Object { [ordered]@{ name = $_.ProcessName; pid = $_.Id } }
 )
 

@@ -4,7 +4,7 @@
     R5 真机取证：一条龙运行时关屏、结束后亮屏，五条路径逐条跑。
 
 .DESCRIPTION
-    对着已经编译好的 DragonButler.App.exe 真启动、真点、真看显示器电源状态。
+    对着已经编译好的 JSimpleTool.exe 真启动、真点、真看显示器电源状态。
     显示器状态从 Windows 的 GUID_CONSOLE_DISPLAY_STATE 通知里读，
     不是靠截图猜——黑屏时截图本来就分辨不出来。
 
@@ -35,7 +35,7 @@ $script:WaitMinutes = $WaitMinutes
 . (Join-Path $PSScriptRoot 'r5-screen-lib.ps1')
 
 if (-not $Exe) {
-    $candidate = Join-Path (Split-Path $PSScriptRoot -Parent) 'src\DragonButler.App\bin\Release\net8.0-windows\DragonButler.App.exe'
+    $candidate = Join-Path (Split-Path $PSScriptRoot -Parent) 'src\DragonButler.App\bin\Release\net8.0-windows\JSimpleTool.exe'
     if (-not (Test-Path $candidate)) { throw ('没找到 exe：' + $candidate) }
     $Exe = $candidate
 }

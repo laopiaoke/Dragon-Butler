@@ -139,11 +139,11 @@ $game = Get-Process -Name YuanShen -ErrorAction SilentlyContinue
 Note ('开跑前：原神进程 ' + @($game).Count + ' 个，BetterGI ' + @(Get-Process -Name BetterGI -ErrorAction SilentlyContinue).Count + ' 个')
 
 # ---------- 1. 起管家 ----------
-Get-Process -Name 'DragonButler.App' -ErrorAction SilentlyContinue | Stop-Process -Force
+Get-Process -Name 'JSimpleTool' -ErrorAction SilentlyContinue | Stop-Process -Force
 Start-Sleep -Milliseconds 500
 
 if (-not $Exe) {
-    $Exe = (Get-ChildItem 'src\DragonButler.App\bin\Release' -Recurse -Filter 'DragonButler.App.exe' |
+    $Exe = (Get-ChildItem 'src\DragonButler.App\bin\Release' -Recurse -Filter 'JSimpleTool.exe' |
         Sort-Object LastWriteTime -Descending | Select-Object -First 1).FullName
 }
 Note ('启动器：' + $Exe)
@@ -159,7 +159,7 @@ if ($DryRun) {
 $proc = [System.Diagnostics.Process]::Start($psi)
 Note ('启动器 pid=' + $proc.Id)
 
-$launcher = Top-Window '一条龙管家'
+$launcher = Top-Window 'J的简单工具'
 Note '主窗出来了'
 Shot 'launcher' | Out-Null
 

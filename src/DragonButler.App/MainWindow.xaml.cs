@@ -332,7 +332,7 @@ public partial class MainWindow : Window
 
         panel.Children.Add(new TextBlock
         {
-            Text = "Dragon-Butler 一条龙管家",
+            Text = "J的简单工具",
             Style = (Style)Application.Current.FindResource("FeatureWindowText"),
             FontSize = 16,
             FontWeight = FontWeights.SemiBold,

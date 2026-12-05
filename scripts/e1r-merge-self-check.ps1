@@ -13,7 +13,7 @@
 $ErrorActionPreference = 'Stop'
 
 $root = Split-Path -Parent $PSScriptRoot
-$exe = Join-Path $root 'src\DragonButler.App\bin\Release\net8.0-windows\DragonButler.App.exe'
+$exe = Join-Path $root 'src\DragonButler.App\bin\Release\net8.0-windows\JSimpleTool.exe'
 if (-not (Test-Path $exe)) { throw "找不到 $exe，先 dotnet build -c Release" }
 
 $outDir = Join-Path $env:TEMP 'dragon-butler-v2\e1r-evidence'
@@ -178,7 +178,7 @@ function Move-By([IntPtr]$h, [int]$dx, [int]$dy) {
 
 $proc = $null
 try {
-  Get-Process DragonButler.App -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+  Get-Process JSimpleTool -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
   Start-Sleep -Milliseconds 500
 
   $settingsPath = Join-Path $env:TEMP ('dragon-butler-v2\e1r-' + [guid]::NewGuid().ToString('N').Substring(0, 8) + '.json')
@@ -192,7 +192,7 @@ try {
   $psi.EnvironmentVariables['DRAGONBUTLER_AUTOSTART_OFF'] = '1'
   $proc = [System.Diagnostics.Process]::Start($psi)
 
-  $launcher = Find-Window $proc.Id '一条龙管家'
+  $launcher = Find-Window $proc.Id 'J的简单工具'
   if (-not $launcher) { throw '启动器没起来' }
   $lh = [IntPtr]$launcher.Current.NativeWindowHandle
   Start-Sleep -Milliseconds 900
@@ -200,7 +200,7 @@ try {
   $card = Find-ById $launcher 'Launcher_Card_Demo'
   if (-not $card) { throw '找不到 Launcher_Card_Demo' }
   Invoke-El $card
-  $feature = Find-FeatureWindow $proc.Id '一条龙管家'
+  $feature = Find-FeatureWindow $proc.Id 'J的简单工具'
   if (-not $feature) { throw '功能窗没出现' }
   $fh = [IntPtr]$feature.Current.NativeWindowHandle
   Start-Sleep -Milliseconds 1000

@@ -7,7 +7,7 @@ public static class DpiX { [DllImport("user32.dll")] public static extern bool S
 [DpiX]::SetProcessDPIAware() | Out-Null
 
 $ErrorActionPreference = 'Stop'
-$exe = 'C:\Desktop\Dragon-Butler\src\DragonButler.App\bin\Release\net8.0-windows\DragonButler.App.exe'
+$exe = 'C:\Desktop\Dragon-Butler\src\DragonButler.App\bin\Release\net8.0-windows\JSimpleTool.exe'
 $shotDir = Join-Path $env:TEMP 'dragon-butler-v2'
 New-Item -ItemType Directory -Force -Path $shotDir | Out-Null
 

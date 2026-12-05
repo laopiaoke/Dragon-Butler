@@ -1,5 +1,5 @@
 ﻿<#
-Dragon Butler v2 · 打包脚本
+J的简单工具 v2 · 打包脚本
 
 和 v1 的 package.ps1 是两件事，故意分开：
   v1 打的是 `Dragon Butler/`（老产品，1.x 版本号，发 Release 用）
@@ -10,8 +10,8 @@ Dragon Butler v2 · 打包脚本
     .\scripts\package-v2.ps1 -ZipOnly        # 跳过 publish，只重新压 zip
 
 产物（都在 发布\v2\ 下，这个目录被 .gitignore 忽略）
-    DragonButler-v2-<版本>-win-x64\          ← 解开就能双击的那份，固定位置、每次覆盖
-    DragonButler-v2-<版本>-win-x64.zip       ← 同样的东西压成一个包，发给别人用
+    JSimpleTool-v2-<版本>-win-x64\          ← 解开就能双击的那份，固定位置、每次覆盖
+    JSimpleTool-v2-<版本>-win-x64.zip       ← 同样的东西压成一个包，发给别人用
     怎么用.txt                                ← 从 docs\使用说明-v2.txt 拷过来
 
 为什么要有「解开的那份」
@@ -33,7 +33,7 @@ param(
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
-$Product  = 'DragonButler-v2'
+$Product  = 'JSimpleTool-v2'
 $RepoRoot = Split-Path -Parent $PSScriptRoot
 $Project  = Join-Path $RepoRoot 'src/DragonButler.App/DragonButler.App.csproj'
 $Guide    = Join-Path $RepoRoot 'docs/使用说明-v2.txt'
@@ -56,7 +56,7 @@ $outDir  = Join-Path $OutRoot $dirName
 $zipPath = Join-Path $OutRoot $zipName
 
 Write-Host ''
-Write-Host "Dragon Butler v2 打包 · $Product $DisplayVersion · $Runtime" -ForegroundColor Cyan
+Write-Host "J的简单工具 v2 打包 · $Product $DisplayVersion · $Runtime" -ForegroundColor Cyan
 
 if (-not $ZipOnly) {
     if (Test-Path -LiteralPath $outDir) {
@@ -84,9 +84,9 @@ Get-ChildItem -LiteralPath $outDir -Filter '*.pdb' -Recurse -ErrorAction Silentl
     Remove-Item -Force -ErrorAction SilentlyContinue
 Copy-Item -LiteralPath $Guide -Destination (Join-Path $outDir '怎么用.txt') -Force
 
-$exe = Join-Path $outDir 'DragonButler.App.exe'
+$exe = Join-Path $outDir 'JSimpleTool.exe'
 if (-not (Test-Path -LiteralPath $exe)) {
-    throw "包里没有 DragonButler.App.exe，这个包发出去也打不开：$outDir"
+    throw "包里没有 JSimpleTool.exe，这个包发出去也打不开：$outDir"
 }
 
 if (Test-Path -LiteralPath $zipPath) { Remove-Item -LiteralPath $zipPath -Force }
@@ -96,7 +96,7 @@ $exeSize  = '{0:N1}' -f ((Get-Item -LiteralPath $exe).Length / 1MB)
 $sizeMB   = '{0:N2}' -f ((Get-Item -LiteralPath $zipPath).Length / 1MB)
 
 Write-Host ''
-Write-Host "   双击这个：$(Join-Path $outDir 'DragonButler.App.exe')" -ForegroundColor Green
+Write-Host "   双击这个：$(Join-Path $outDir 'JSimpleTool.exe')" -ForegroundColor Green
 Write-Host "   exe 大小 $exeSize MB"
 Write-Host "   压缩包：$zipPath（$sizeMB MB）" -ForegroundColor Green
 Write-Host ''

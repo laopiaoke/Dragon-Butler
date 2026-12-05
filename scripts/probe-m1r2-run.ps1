@@ -51,8 +51,8 @@ function Save-Shot([string]$name, [IntPtr]$hwnd) {
     return $path
 }
 
-$app = Get-Process -Name DragonButler.App -ErrorAction SilentlyContinue | Select-Object -First 1
-if (-not $app) { Write-Output "没有在跑的 DragonButler.App，先启动它"; exit 1 }
+$app = Get-Process -Name JSimpleTool -ErrorAction SilentlyContinue | Select-Object -First 1
+if (-not $app) { Write-Output "没有在跑的 JSimpleTool，先启动它"; exit 1 }
 $app.Refresh()
 $hwnd = $app.MainWindowHandle
 Write-Output ("App pid=" + $app.Id + " hwnd=" + $hwnd)

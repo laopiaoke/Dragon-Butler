@@ -4,7 +4,7 @@ param([int]$WaitSeconds = 150, [string]$Only = "")
 
 $ErrorActionPreference = 'Continue'
 $root = Split-Path -Parent $PSScriptRoot
-$app = Join-Path $root 'src\DragonButler.App\bin\Release\net8.0-windows\DragonButler.App.exe'
+$app = Join-Path $root 'src\DragonButler.App\bin\Release\net8.0-windows\JSimpleTool.exe'
 $stub = Join-Path $root 'tests\StubTool\bin\Release\net8.0\StubTool.exe'
 foreach ($p in @($app, $stub)) { if (-not (Test-Path $p)) { throw "缺少 $p" } }
 
@@ -155,7 +155,7 @@ Write-Host "`n[1] 定时到点，走规则引擎开跑" -ForegroundColor Cyan
 New-Settings $settingsPath $timeText $true
 $proc = Start-App $settingsPath
 try {
-  $launcher = Find-WindowByPid $proc.Id '一条龙管家'
+  $launcher = Find-WindowByPid $proc.Id 'J的简单工具'
   Check '启动器起来了' ($null -ne $launcher)
   if (-not $launcher) { throw '启动器没起来' }
   Open-Dragon $launcher
@@ -202,7 +202,7 @@ Write-Host "`n[2] 手动开跑 / 停下照旧" -ForegroundColor Cyan
 New-Settings $settingsPath '02:00' $false
 $proc = Start-App $settingsPath
 try {
-  $launcher = Find-WindowByPid $proc.Id '一条龙管家'
+  $launcher = Find-WindowByPid $proc.Id 'J的简单工具'
   Open-Dragon $launcher
   $feature = Find-WindowByPid $proc.Id '一条龙'
   $start = Find-ById $feature 'Bgi_Start'
@@ -224,7 +224,7 @@ Write-Host "`n[3] 重启后时间与规则都在" -ForegroundColor Cyan
 New-Settings $settingsPath '03:07' $true
 $proc = Start-App $settingsPath
 try {
-  $launcher = Find-WindowByPid $proc.Id '一条龙管家'
+  $launcher = Find-WindowByPid $proc.Id 'J的简单工具'
   Open-Dragon $launcher
   $feature = Find-WindowByPid $proc.Id '一条龙'
   $box = Find-ById $feature 'Schedule_TimeBox'

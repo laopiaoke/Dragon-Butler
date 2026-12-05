@@ -69,7 +69,7 @@ public sealed partial class ShellTests
             {
                 TryKill(process);
                 automation.Dispose();
-                throw new InvalidOperationException("DragonButler.App 没有出现主窗口");
+                throw new InvalidOperationException("JSimpleTool 没有出现主窗口");
             }
 
             var launcher = automation.FromHandle(handle).AsWindow();
@@ -413,7 +413,7 @@ public sealed partial class ShellTests
             if (Directory.Exists(candidate))
             {
                 string? exe = Directory
-                    .EnumerateFiles(candidate, "DragonButler.App.exe", SearchOption.AllDirectories)
+                    .EnumerateFiles(candidate, "JSimpleTool.exe", SearchOption.AllDirectories)
                     .OrderByDescending(File.GetLastWriteTimeUtc)
                     .FirstOrDefault();
                 if (exe is not null) return exe;
@@ -422,7 +422,7 @@ public sealed partial class ShellTests
             dir = Path.GetDirectoryName(dir);
         }
 
-        throw new FileNotFoundException("找不到 DragonButler.App.exe，先构建 src/DragonButler.App");
+        throw new FileNotFoundException("找不到 JSimpleTool.exe，先构建 src/DragonButler.App");
     }
 
     private static class NativeMethods

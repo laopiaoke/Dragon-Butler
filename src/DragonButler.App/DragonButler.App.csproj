@@ -12,10 +12,18 @@
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <!-- v2 / T0：输出包需要一个可读的版本号。不跟踪 v1 的 1.x，
          这是另一个产品，从 0.1 起数。 -->
-    <Version>0.1.0</Version>
-    <FileVersion>0.1.0.0</FileVersion>
-    <AssemblyVersion>0.1.0.0</AssemblyVersion>
-    <Product>DragonButler v2</Product>
+    <Version>0.2.0</Version>
+    <FileVersion>0.2.0.0</FileVersion>
+    <AssemblyVersion>0.2.0.0</AssemblyVersion>
+    <!-- v2 / N1 改名：对外名字是「J的简单工具」，英文按字面直译 J's Simple Tool。
+         程序集名跟着换，任务管理器与任务栏上看到的就是新名字；
+         命名空间与源码目录仍叫 DragonButler——那是和 v1 冻结区共用的内部标识，
+         改了会波及 `Dragon Butler/`，收益只有「路径看起来一致」，不值得。 -->
+    <AssemblyName>JSimpleTool</AssemblyName>
+    <RootNamespace>DragonButler.App</RootNamespace>
+    <Product>J的简单工具</Product>
+    <AssemblyTitle>J的简单工具</AssemblyTitle>
+    <Description>替你在挂机软件里按下开始，盯着它跑完，跑完按你说的做。</Description>
   </PropertyGroup>
 
   <ItemGroup>

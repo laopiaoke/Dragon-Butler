@@ -265,7 +265,7 @@ function Open-Dragon($launcher) {
 }
 
 function Clear-Leftovers([string]$tag) {
-  foreach ($n in @('BetterGI', 'YuanShen', 'DragonButler.App')) {
+  foreach ($n in @('BetterGI', 'YuanShen', 'JSimpleTool')) {
     $c = Proc-Count $n
     if ($c -gt 0) {
       Note "$tag/清掉残留进程" ([ordered]@{ name = $n; count = $c })

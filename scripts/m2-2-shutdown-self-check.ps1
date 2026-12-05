@@ -22,7 +22,7 @@ param(
 $ErrorActionPreference = 'Stop'
 
 $root = Split-Path -Parent $PSScriptRoot
-$app = Join-Path $root 'src\DragonButler.App\bin\Release\net8.0-windows\DragonButler.App.exe'
+$app = Join-Path $root 'src\DragonButler.App\bin\Release\net8.0-windows\JSimpleTool.exe'
 if (-not (Test-Path $app)) { throw ("缺少 " + $app) }
 
 $bgiExe = 'C:\APP\BetterGI\BetterGI.exe'
@@ -123,7 +123,7 @@ public static class R4Audio
 
 # 跑一条龙期间绝对不能碰窗口的 z 序和焦点。
 # 真机踩过一次：用 Shot-Window（SetWindowPos TOPMOST）截图之后，BetterGI 的日志
-# 从那一秒起一直在写「当前获取焦点的窗口为: DragonButler.App，不是原神，暂停」——
+# 从那一秒起一直在写「当前获取焦点的窗口为: JSimpleTool，不是原神，暂停」——
 # 游戏拿不到前台，整趟就停在那儿，等 15 分钟也等不到完成锚点。
 # 所以运行期间只用 PrintWindow 把窗口内容画出来：不移动、不置顶、不抢焦点。
 function Shot-Passive($element, [string]$name) {
@@ -180,7 +180,7 @@ function Test-ShutdownPending() {
     return [ordered]@{ exit = $p.ExitCode; pending = ($p.ExitCode -eq 0) }
 }
 
-Check '开测前没有残留的管家进程' ((Proc-Count 'DragonButler.App') -eq 0) ("count=" + (Proc-Count 'DragonButler.App'))
+Check '开测前没有残留的管家进程' ((Proc-Count 'JSimpleTool') -eq 0) ("count=" + (Proc-Count 'JSimpleTool'))
 Check '开测前没有残留的 BetterGI' ((Proc-Count 'BetterGI') -eq 0) ("count=" + (Proc-Count 'BetterGI'))
 
 $leftover = Test-ShutdownPending
@@ -215,7 +215,7 @@ $proc = $null
 try {
     $proc = Start-App $settings
     Start-Sleep -Milliseconds 2600
-    $launcher = Find-WindowByPid $proc.Id '一条龙管家'
+    $launcher = Find-WindowByPid $proc.Id 'J的简单工具'
     if (-not $launcher) { throw '启动器没有出现' }
     Open-Dragon $launcher
     $feature = Find-WindowByPid $proc.Id '一条龙'

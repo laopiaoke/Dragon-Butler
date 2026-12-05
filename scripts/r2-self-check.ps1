@@ -56,7 +56,7 @@ $shot = Join-Path $env:TEMP 'dragon-butler-v2'
 New-Item -ItemType Directory -Force -Path $shot | Out-Null
 
 if ([string]::IsNullOrWhiteSpace($Exe)) {
-    $Exe = Join-Path (Split-Path $PSScriptRoot -Parent) '发布\v2\DragonButler-v2-v0.1-win-x64\DragonButler.App.exe'
+    $Exe = Join-Path (Split-Path $PSScriptRoot -Parent) '发布\v2\JSimpleTool-v2-v0.2-win-x64\JSimpleTool.exe'
 }
 if (-not (Test-Path $Exe)) { throw "找不到程序：$Exe" }
 
@@ -173,7 +173,7 @@ Write-Host "exe: $Exe"
 Write-Host "设置的定时点：$target（现在 $(Get-Date -Format 'HH:mm:ss')）"
 Write-Host "设置文件：$settingFile（临时，不碰你自己的）"
 
-Get-Process -Name DragonButler.App -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+Get-Process -Name JSimpleTool -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
 Get-Process -Name BetterGI -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
 Start-Sleep -Seconds 1
 
