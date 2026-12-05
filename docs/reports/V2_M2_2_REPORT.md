@@ -179,9 +179,18 @@ FAIL 关屏横条已经收起
 
 ## 六 产物与两处比对
 
-本地产物（`scripts\package-v2.ps1` → `发布\v2\`）：见本轮发版记录。CI 产物用 `scripts\download-ci-artifact.ps1` 下载后与本地产物逐项比对，比对项：exe 字节数、exe SHA256、`ProductVersion`、`怎么用.txt` 字节数与内容、`--mute-read` 退出码与读数。
+合并点 `32bc8c5`，tag `m2-2`。本地产物由 `scripts\package-v2.ps1` 出到 `发布\v2\`；CI 产物是 run `47548149949` 的 `dragonbutler-v2-167`，用 `scripts\download-ci-artifact.ps1` 断点续传下载（66,918,187 B，19 分 43 秒，平均 58 KB/s），再逐项比对。
 
-两边 exe 字节数会有固定差额（单文件自解压包每次重新压缩），`ProductVersion` 与包内文档必须完全一致。
+| 项目 | 本地 | CI | 结论 |
+| --- | --- | --- | --- |
+| `DragonButler.App.exe` 字节 | 72,370,281 | 72,358,160 | 本地大 12,121 B（单文件包重新压缩的固定差额） |
+| exe SHA256 | `3D2E91387CF10D304607B6AF97A38EDE53637C70BE3967C313FA3C254A520197` | `4CD1314FC9127A4C68E16DBB6FE3085EDBB3220BBBB0D4BC7E023B09F3C19B70` | 随字节数一起变 |
+| `ProductVersion` | `0.1.0+32bc8c5b97cb7481c2d6662947d5b959926053ac` | 同左 | 一致 |
+| `怎么用.txt` 字节 | 14,292 | 14,292 | 一致 |
+| `怎么用.txt` SHA256 | — | 与本地相同（`same=True`） | 一致 |
+| zip 字节 | 66,770,545 | 66,918,187 | CI 的 zip 比本地大 147,642 B（压缩方式不同） |
+
+本地产物另外跑了 `--mute-read`：`muted=False 音量=40%`，退出码 0，跑完无残留进程。
 
 ### 4.4 证据图
 
