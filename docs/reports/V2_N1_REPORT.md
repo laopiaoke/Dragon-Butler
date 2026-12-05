@@ -161,7 +161,7 @@ The 'Description' start tag on line 26 position 6 does not match the end tag of 
 
 ## 五 还没做到 / 要人注意
 
-1. **仓库名与 GitHub 仓库地址没改**（仍是 `laopiaoke/Dragon-Butler`）。改名会动 git remote、Issues、Release 链接、README 里所有徽章，属于另一件事，本轮没做。
+1. **仓库名与 GitHub 仓库地址没改**（仍是 `laopiaoke/J-Simple-Tool`）。改名会动 git remote、Issues、Release 链接、README 里所有徽章，属于另一件事，本轮没做。
 2. **v1 侧三个探针断言仍写「一条龙管家」**（`Program.Backup.cs:182`、`Program.Hotkey.cs:101`、`Program.Weekly.cs:240`、`HomePrototype.xaml:93`）。它们测的是 v1 冻结区的行为，v1 的名字没变，所以保持原样。
 3. **Windows 任务栏、Alt+Tab、文件属性和任务管理器里显示的是 `JSimpleTool`**（可执行文件名），不是「J的简单工具」。单文件发布时任务栏显示名取自 exe 文件名，要显示中文得另配 `AssemblyTitle` 之外的东西，本轮按「直译英文名」的指令保留了 `JSimpleTool` 这个文件名。
 4. **注册表自启条目名还是 `DragonButler`**（见第一节第 2 条）。

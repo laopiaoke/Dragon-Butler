@@ -13,8 +13,8 @@
   <img alt="platform" src="https://img.shields.io/badge/Windows-10%2F11%20x64-0078D4?style=flat-square">
   <img alt="dotnet" src="https://img.shields.io/badge/.NET-8.0-512BD4?style=flat-square">
   <img alt="license" src="https://img.shields.io/badge/license-AGPL--3.0-6E7681?style=flat-square">
-  <a href="https://github.com/laopiaoke/Dragon-Butler/releases/latest"><img alt="release" src="https://img.shields.io/github/v/release/laopiaoke/Dragon-Butler?color=2EA043&style=flat-square"></a>
-  <a href="https://github.com/laopiaoke/Dragon-Butler/stargazers"><img alt="stars" src="https://img.shields.io/github/stars/laopiaoke/Dragon-Butler?color=2EA043&style=flat-square"></a>
+  <a href="https://github.com/laopiaoke/J-Simple-Tool/releases/latest"><img alt="release" src="https://img.shields.io/github/v/release/laopiaoke/J-Simple-Tool?color=2EA043&style=flat-square"></a>
+  <a href="https://github.com/laopiaoke/J-Simple-Tool/stargazers"><img alt="stars" src="https://img.shields.io/github/stars/laopiaoke/J-Simple-Tool?color=2EA043&style=flat-square"></a>
 </p>
 
 <p align="center">
@@ -43,7 +43,7 @@ It never modifies game or tool files, and it does not log into or read game acco
 
 ## Download & Quick Start
 
-1. Download a release package from [Releases](https://github.com/laopiaoke/Dragon-Butler/releases/latest):
+1. Download a release package from [Releases](https://github.com/laopiaoke/J-Simple-Tool/releases/latest):
    - **portable** (~65 MB download, ~158 MB extracted): bundles the .NET 8 runtime; extract and run directly.
    - **runtime-dependent** (~2.7 MB download): requires .NET 8 Desktop Runtime installed on the machine.
 2. Extract the archive, run `Dragon Butler.exe`, and accept the UAC prompt (elevation is required to monitor and manage target tool processes in the active session).

@@ -2,8 +2,8 @@
 
    | 阶段 | 提交 | CI run |
    |---|---|---|
-   | 红 | `e566288` 故意把 `PipelineSanityTests.测试宿主能跑起来并且能数到至少一条()` 的 `Assert.True(true)` 改成 `Assert.True(false, "RED-PROOF…")` | [46422927770](https://github.com/laopiaoke/Dragon-Butler/actions/runs/46422927770) `failure` |
-   | 绿 | `2b90238` 改回 `Assert.True(true)` | [46423195824](https://github.com/laopiaoke/Dragon-Butler/actions/runs/46423195824) 「构建与验收」`success` |
+   | 红 | `e566288` 故意把 `PipelineSanityTests.测试宿主能跑起来并且能数到至少一条()` 的 `Assert.True(true)` 改成 `Assert.True(false, "RED-PROOF…")` | [46422927770](https://github.com/laopiaoke/J-Simple-Tool/actions/runs/46422927770) `failure` |
+   | 绿 | `2b90238` 改回 `Assert.True(true)` | [46423195824](https://github.com/laopiaoke/J-Simple-Tool/actions/runs/46423195824) 「构建与验收」`success` |
 
    红那一段的失败原因两处：xUnit 分析器 `xUnit2020: Do not use Assert.True(false, message) to fail a test`，以及测试本身失败带 `Process completed with exit code 1`。
 
