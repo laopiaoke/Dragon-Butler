@@ -135,7 +135,29 @@ powershell -NoProfile -File scripts\download-ci-artifact.ps1 -ReleaseTag v1.47.1
 
 ## 四 产物与两处比对
 
-CI 包用第 0 步那套命令下载后逐项对比（这一节在发版后补齐）。
+合并点 `cc20324`，tag `n1`。CI 产物是 run `47580402370` 的 `jsimpletool-v2-169`，用第 0 步那套命令下载：66,918,238 B，用时 1 分 43 秒，平均 1,502 KB/s（这一趟网络状态好，比第 0 步测的 58 KB/s 快得多，说明那 37–58 KB/s 是链路抖动，不是固定上限）。
+
+| 项目 | 本地 | CI | 结论 |
+| --- | --- | --- | --- |
+| `JSimpleTool.exe` 字节 | 72,370,406 | 72,358,291 | 本地大 12,115 B（单文件包重新压缩的固定差额，与上一版 12,121 B 同一量级） |
+| exe SHA256 | `D57B10E6ED0A23C249507C3A46D19415C5F626FD442CBBDAAAE698DF519FCED6` | `5CAC798810C9AC25868EB42A7786AFBD9788186A5164919D1269ABB8A515EFA9` | 随字节数一起变 |
+| `ProductVersion` | `0.2.0+cc20324754c7b5f1c037747459460f93954966f9` | 同左 | **一致** |
+| `ProductName` | `J的简单工具` | `J的简单工具` | **一致**（这是改名的直接证据：exe 元数据里读出来的就是新名字） |
+| `怎么用.txt` 字节 | 14,246 | 14,246 | 一致 |
+| `怎么用.txt` SHA256 | — | 与本地相同 | 一致 |
+| zip 字节 | 66,770,984 | 66,918,238 | CI 的 zip 大 147,254 B（压缩方式不同） |
+
+本地产物另跑了 `--mute-read` 冒烟：`muted=False 音量=40%`，退出码 0，跑完无残留进程。
+
+### 这一轮顺带修掉的一个坑
+
+第一次跑 `package-v2.ps1` 直接失败：
+
+```
+The 'Description' start tag on line 26 position 6 does not match the end tag of 'PropertyGroup'.
+```
+
+根因是 `[xml] $xml = Get-Content -LiteralPath $Project -Raw` —— PS 5.1 的 `Get-Content` 默认按 ANSI（GBK）读，而这个 csproj 是 UTF-8、里面带中文注释，换行字节被误读之后 XML 结构就散了。修法是显式 `-Encoding UTF8`，并留了一行注释说明为什么不能省。v1 的 `package.ps1` 是完全相同的写法，一起补上了——之前它没炸只是因为 v1 的 csproj 那几行注释恰好没触发。
 
 ## 五 还没做到 / 要人注意
 
