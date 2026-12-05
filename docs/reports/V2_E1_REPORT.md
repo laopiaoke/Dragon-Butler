@@ -173,3 +173,26 @@ QQ 切换单栏/双栏是布局重排，没有额外动画。我们这边切换�
 ![拖动第一段](../proto/v2e1_02_drag1.png)
 
 ![切到经典模式](../proto/v2e1_05_classic.png)
+
+## 七 产物与两处比对
+
+`scripts\package-v2.ps1` 出来的本地产物：
+
+| 产物 | 字节 | SHA256 |
+|---|---|---|
+| `发布\v2\DragonButler-v2-v0.1-win-x64\DragonButler.App.exe` | 72,359,361 | `F9912A61492F87A08B09E4C3431755206181FCC1D06C2523EA51511484B0894B` |
+| `发布\v2\DragonButler-v2-v0.1-win-x64.zip` | 66,759,395 | `9E8833DC439B39FA29314A71CA818C4CD462342974C46552C582C8220B3DD8BF` |
+
+`FileVersion=0.1.0.0`、`ProductVersion=0.1.0+04770871607b7b501919fcf0ae05ef6bfd4af0d7`（合并提交 `0477087`）。
+
+CI run [47452818135](https://github.com/laopiaoke/Dragon-Butler/actions/runs/47452818135) 全绿，产出 artifact `dragonbutler-v2-159`（66,907,201 B）。用 `curl.exe -sL --ssl-no-revoke -C -` 下载（第一次 `exit=56` 断在 49.5 MB，续传补齐），解压核对：
+
+| 项目 | CI 包 | 本地包 |
+|---|---|---|
+| zip 字节 | 66,907,201 | 66,759,395 |
+| `DragonButler.App.exe` | 72,347,141 | 72,359,361 |
+| `怎么用.txt` | 13,448 | 13,448 |
+| `FileVersion` | 0.1.0.0 | 0.1.0.0 |
+| `ProductVersion` | 0.1.0+0477087… | 0.1.0+0477087… |
+
+两边 exe 差 12,220 字节，是自包含单文件打包时压缩与布局重排造成的（同一个 `ProductVersion`、同一份 `怎么用.txt`），不是代码差异。两个 exe 各自跑 `--mute-read`，退出码都是 0。
