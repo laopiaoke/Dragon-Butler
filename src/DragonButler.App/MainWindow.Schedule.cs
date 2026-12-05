@@ -49,23 +49,14 @@ public partial class MainWindow
             () => BgiRunPlan.For(DragonConfig.Executable, DragonConfig.ConfigName, DateTimeOffset.Now),
             () =>
             {
-                DateTimeOffset now = DateTimeOffset.Now;
-                BgiRunPlan plan = BgiRunPlan.For(DragonConfig.Executable, DragonConfig.ConfigName, now);
-
-                // v2 / R3：开跑之前先把上一轮没走完的关机倒计时撤掉。
-                // 不加这一句，用户点完「开始跑」还可能被上次排的关机打断——
-                // 那正是「我刚说继续，它却说你该睡了」。
-                EnsureShutdown().AbortIfRunning();
-
-                // v2 / R4：先静音再启动。反过来的话，BGI 启动那两三秒的声音会漏出来，
-                // 而那时候正是最吵的一段。
-                MuteBeforeRun("手动开跑");
-
-                // v2 / R5：声音关掉之后再关屏。屏幕一黑用户就看不清界面，
-                // 所以放在最后——关屏之后这一屏本来也没什么可看的了。
-                ScreenBeforeRun("手动开跑");
-
-                session.StartWith(plan, now);
+                // v2 / M2-2：手动开跑也走 StartDragonCore。
+                //
+                // 原来这段 lambda 自己抄了一遍「撤倒计时 → 静音 → 关屏 → StartWith」，
+                // 唯一的差别是它不看 StartWith 的返回值。代价是：路径填错、BGI 不在了、
+                // 端口被占——任何一种「没能启动」都会留下静音和黑屏没人还，
+                // 用户看到的是「点了开始、说没能启动、声音却没了」。
+                // 顺序和留痕都只有一份实现，才不会有第二种行为。
+                StartDragonCore("手动开跑");
                 return session;
             },
             () => session.Stop("用户点了停下"),
@@ -86,9 +77,9 @@ public partial class MainWindow
 
         EnsureSchedule();
 
-        // 开窗时先把已有的结局过一遍：如果上一趟已经跑完、开关也开着，
-        // 用户重开这张卡就该看到还在走的倒计时，而不是一片空白。
-        NoteRunForShutdown();
+        // 上一趟跑完、倒计时还在走的时候，用户重开这张卡就该看到还在走的那几十秒，
+        // 而不是一片空白——这一步由上面的 BuildShutdownSection 读执行者当前状态完成。
+        // v2 / M2-2：「该不该关」不在这里判，判在规则引擎。
 
         _manager!.Open(
             "dragon",
@@ -113,6 +104,11 @@ public partial class MainWindow
         {
             RestoreScreenAfterRun();
             RestoreAfterRun();
+
+            // v2 / M2-2：「跑完之后该干什么」只由规则引擎一处说了算。
+            // 亮屏和恢复音量必须排在它前面——用户点取消关机时，
+            // 屏幕和声音都该已经是回来的状态。
+            FireRunFinishedRules();
         }
         else
         {
@@ -121,8 +117,6 @@ public partial class MainWindow
             // 而屏幕其实早就亮了——那是界面在说谎。
             _screen?.Pulse();
         }
-
-        NoteRunForShutdown();
     }
 
     /// <summary>
@@ -174,26 +168,52 @@ public partial class MainWindow
     /// </summary>
     private string? StartDragonBySchedule()
     {
+        string note = $"定时触发：每天 {DailySchedule.Format(_schedule!.Schedule.Time)}";
+        return StartDragonCore(note);
+    }
+
+    /// <summary>规则表里不是「到点」的那些触发要开跑时走这里（本条规则手动执行一次）。</summary>
+    private string? StartDragonByManualRule() => StartDragonCore("规则触发：手动执行");
+
+    /// <summary>
+    /// 真正把这一趟开起来。手动、定时、规则表三条路最后都落到这里。
+    ///
+    /// <para>
+    /// 三处共用一个入口是有意的：静音和关屏的先后、失败之后要不要还回去、
+    /// 留痕写在哪一行——这些顺序只要抄一遍就会长出第二种行为。
+    /// </para>
+    /// </summary>
+    private string? StartDragonCore(string note)
+    {
         DateTimeOffset now = DateTimeOffset.Now;
         _bgi ??= new BgiRunSession("一条龙", new NoChannelPushSink(), DragonThreshold(_store.Load()));
+
+        // 留痕那张卡是「定时启动」的，所以定时那几路开头写「到点了」；手动开跑
+        // 借用同一段代码，但说「开跑了」——不然用户手动点一下，记录里写「到点了」，
+        // 会让他以为程序自己在动。
+        bool scheduled = note.StartsWith("定时触发", StringComparison.Ordinal);
 
         if (_bgi.IsRunning)
         {
             // 记完必须重画。这里以前直接 return，于是那句话留在了内存里，
             // 界面上还是「还没有记录」——用户看到的和程序知道的不是一回事。
-            SchedulePanel.Note("到点了，但上一趟还在跑，这一轮跳过。");
+            SchedulePanel.Note(scheduled ? "到点了，但上一趟还在跑，这一轮跳过。" : "上一趟还在跑，这一轮跳过。");
             _scheduleRefresh?.Invoke();
             return "上一趟还在跑，这一轮跳过。";
         }
 
         BgiRunPlan plan = BgiRunPlan.For(DragonConfig.Executable, DragonConfig.ConfigName, now);
-        string note = $"定时触发：每天 {DailySchedule.Format(_schedule!.Schedule.Time)}";
 
-        // v2 / R4：和手动开跑同一个时序——先静音再启动。
-        MuteBeforeRun(note);
+        // v2 / R3：开跑之前先把上一轮没走完的关机倒计时撤掉。不加这一句，
+        // 用户点完「开始跑」还可能被上次排的关机打断——那正是「我刚说继续，它却说你该睡了」。
+        AbortShutdownIfRunning();
 
-        // v2 / R5：同样和手动开跑一致，声音关掉之后再关屏。
-        ScreenBeforeRun(note);
+        // v2 / R4：先静音再启动。反过来的话，BGI 启动那两三秒的声音会漏出来，
+        // 而那时候正是最吵的一段。
+        string? muteProblem = MuteBeforeRun(note);
+
+        // v2 / R5：声音关掉之后再关屏。屏幕一黑用户就看不清界面，所以放在最后。
+        string? screenProblem = ScreenBeforeRun(note);
 
         bool ok = _bgi.StartWith(plan, now, note);
         if (!ok)
@@ -206,15 +226,29 @@ public partial class MainWindow
         }
 
         SchedulePanel.Note(ok
-            ? $"到点了，已经开始跑（{note}）。"
-            : $"到点了，但没能开起来：{_bgi.StartError ?? "原因见窗口里那一行"}。");
+            ? (scheduled ? $"到点了，已经开始跑（{note}）。" : $"开跑了（{note}）。")
+            : (scheduled
+                ? $"到点了，但没能开起来：{_bgi.StartError ?? "原因见窗口里那一行"}。"
+                : $"没能开起来：{_bgi.StartError ?? "原因见窗口里那一行"}。"));
 
         _bgiRefresh?.Invoke();
         _scheduleRefresh?.Invoke();
 
         // v2 / M2：返回给规则引擎看。null = 开跑了；非空 = 没能开跑的那句原因。
         // 不写成 bool，是因为留痕要的是「为什么没跑」而不是「没跑」。
-        return ok ? null : _bgi.StartError ?? "没能开起来，原因见窗口里那一行";
+        if (!ok) return _bgi.StartError ?? "没能开起来，原因见窗口里那一行";
+
+        // 开跑成功但静音/关屏没做成，也要如实进留痕——但不算「开跑失败」，
+        // 因为用户要的是跑，静音是附加项。
+        if (muteProblem != null || screenProblem != null)
+        {
+            var parts = new List<string>();
+            if (muteProblem != null) parts.Add("静音没做成：" + muteProblem);
+            if (screenProblem != null) parts.Add("关屏没做成：" + screenProblem);
+            return string.Join("；", parts);
+        }
+
+        return null;
     }
 
     /// <summary>造出「定时启动」那一块，并把它接进当前的刷新链。</summary>

@@ -22,14 +22,18 @@ public static class RuleSeed
     /// <summary>「每天定时跑一条龙」的规则标识。发布之后不能改。</summary>
     public const string DailyRunId = "daily-run";
 
-    // v2 / M2 第一阶段只迁移「定时一条龙」这一条。
+    /// <summary>「一条龙跑完再关机」的规则标识。发布之后不能改。</summary>
+    public const string ShutdownId = "builtin-shutdown";
+
+    // v2 / M2 第一阶段只迁移了「定时一条龙」；第二阶段（M2-2）把关机也搬了进来。
     //
-    // 关机那条链没有搬进来，理由是它已经有一条自己的判定路（ShutdownRunner.NoteRun 靠
-    // RunVerdict 的引用相等保证一趟只处理一次）。同时挂到规则引擎上，就会有两个地方
-    // 对同一次「跑完了」做决定——两条路各自都对，合起来却可能挂两次倒计时。
-    // 迁移的验收标准是「行为不许变」，那就先只搬必须搬的那一条。
-    /// <summary>规则表格式版本。本版写 1，暂不读——留着给以后改结构时分流。</summary>
-    public const int CurrentVersion = 1;
+    // 第一阶段不敢搬的理由是「两个地方对同一次跑完做决定，可能挂两次倒计时」。
+    // 这个理由是对的，解法不是不搬，而是把旧那一路**撤掉**：现在趟结束时
+    // 只有一条路——OnBgiChanged 先把屏幕和声音还原，再把「跑完了」交给规则引擎，
+    // 引擎匹配到这条规则才去挂倒计时。ShutdownRunner 不再自己判「该不该关」，
+    // 它只负责「给你开一个能取消的倒计时」。
+    /// <summary>规则表格式版本。本版写 2：第二阶段给内置规则加了关机那条。</summary>
+    public const int CurrentVersion = 2;
 
     /// <summary>
     /// 按内置规则补齐并同步开关。
@@ -49,6 +53,8 @@ public static class RuleSeed
         daily.Trigger = RuleTrigger.AtTime(settings.ScheduleTime);
         daily.Enabled = settings.ScheduleEnabled;
 
+        RuleDefinition shutdown = FindOrAdd(settings, ShutdownId, BuildShutdown);
+        shutdown.Enabled = settings.ShutdownEnabled;
 
         DropBroken(settings);
     }
@@ -71,6 +77,8 @@ public static class RuleSeed
             }
         }
 
+        RuleDefinition? shutdown = settings.Rules.FirstOrDefault(r => r?.Id == ShutdownId);
+        if (shutdown != null) settings.ShutdownEnabled = shutdown.Enabled;
     }
 
     /// <summary>取某条内置规则。找不到时返回 null（正常路径下 <see cref="Normalize"/> 已经补齐）。</summary>
@@ -89,9 +97,28 @@ public static class RuleSeed
         // 而且开不起来时会把声音和屏幕**立刻还原**。拆成三个规则动作之后，
         // 「还原」这一步就没有地方落了——用户会看到静音、黑屏，然后一条龙没开起来，
         // 声音和屏幕却留在关着的状态。第一次拆开时我正是这么写的，读到这里才发现。
+        //
+        // M2-2 之后这仍然是内置规则的写法，但算法上允许用户自己写「静音 → 开跑」：
+        // 还原不再挂在某一个动作后面，而是挂在**这一趟的生命周期**上
+        // （WindowRuleExecutor.BeginRun），所以每个动作都能单独出现、单独失败。
         Actions = new List<RuleAction>
         {
             RuleAction.Of(RuleActionKind.StartRun),
+        },
+    };
+
+    private static RuleDefinition BuildShutdown() => new()
+    {
+        Id = ShutdownId,
+        Name = "一条龙跑完就关机",
+        Enabled = false,
+        Trigger = RuleTrigger.RunFinished(),
+        // 只有一个关机。静音和关屏不写在这里，因为它们跟着「跑」这一件事走：
+        // 开跑前关、跑完还原，由界面那一侧的开跑入口统一管。写成规则动作反而会出现
+        // 「规则触发时再静一次」这种多余的第二遍。
+        Actions = new List<RuleAction>
+        {
+            RuleAction.Of(RuleActionKind.Shutdown),
         },
     };
 

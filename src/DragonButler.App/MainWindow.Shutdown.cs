@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using DragonButler.App.M1;
@@ -51,16 +52,38 @@ public partial class MainWindow
     }
 
     /// <summary>
-    /// 每趟结束都问一遍：这一趟该不该关机。
+    /// 规则引擎认出「关机」这个动作之后调用：开一个能取消的倒计时。
     ///
     /// <para>
-    /// 两处调它：运行对象的 <c>Changed</c>（判定刚落定的那一刻立刻出现倒计时），
-    /// 以及开跑前（顺手把上一轮没走完的倒计时撤掉）。两处都调是刻意的，
-    /// 只靠一路会让倒计时要么晚出现、要么在用户刚点开始之后还挂着。
+    /// v2 / M2-2 之前这里叫 <c>NoteRunForShutdown</c>，它自己判「这一趟该不该关」。
+    /// 现在该不该关由规则表决定（<c>builtin-shutdown</c>），这里只负责把倒计时开起来。
     /// </para>
     /// </summary>
-    private void NoteRunForShutdown()
+    private string? StartShutdownCountdown(RunVerdict verdict, string ruleName)
     {
-        EnsureShutdown().NoteRun(_bgi);
+        ShutdownRunner runner = EnsureShutdown();
+        string? problem = runner.StartCountdown(verdict.Phase, verdict.Reason);
+        if (problem == null)
+        {
+            JournalShutdown(ruleName, verdict);
+            return null;
+        }
+        return problem;
     }
+
+    /// <summary>把「这次是规则让它关的」写进关机流水账，第二天回头看才知道是谁决定的。</summary>
+    private static void JournalShutdown(string ruleName, RunVerdict verdict)
+    {
+        try
+        {
+            M1.ShutdownJournal.Write("规则触发关机", $"「{ruleName}」｜{verdict.Phase}｜{verdict.Reason}");
+        }
+        catch (IOException)
+        {
+            // 这条是补充说明，真正必须写成的那条在倒计时结束时（ShutdownRunner.Fire）。
+        }
+    }
+
+    /// <summary>开跑前把上一轮没走完的倒计时撤掉。</summary>
+    private void AbortShutdownIfRunning() => EnsureShutdown().AbortIfRunning();
 }

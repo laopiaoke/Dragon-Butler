@@ -58,12 +58,12 @@ public partial class MainWindow
     /// 失败原因会写进界面上那一行，让他知道这次没静下来。
     /// </para>
     /// </summary>
-    private void MuteBeforeRun(string reason)
+    private string? MuteBeforeRun(string reason)
     {
         MuteRunner mute = EnsureMute();
         string? problem = mute.OnRunStarted(reason);
-        if (problem != null) _muteLastProblem = problem;
-        else _muteLastProblem = "";
+        _muteLastProblem = problem ?? "";
+        return problem;
     }
 
     /// <summary>最近一次静音没成功的原因，界面直接显示。</summary>
