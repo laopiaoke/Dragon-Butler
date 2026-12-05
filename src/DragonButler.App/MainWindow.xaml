@@ -154,7 +154,7 @@
                                    FontSize="14"
                                    FontWeight="SemiBold"
                                    Foreground="#FFE8EDF4" />
-                        <TextBlock Text="跟随开关在这里"
+                        <TextBlock Text="卡住多久算卡、窗口怎么摆"
                                    FontSize="11"
                                    Margin="0,3,0,0"
                                    TextWrapping="Wrap"
@@ -184,43 +184,59 @@
                 </StackPanel>
             </ScrollViewer>
 
-            <!-- 底部：模式单选 + 退出。 -->
+            <!-- 底部：窗口摆法 + 退出。
+                 v2 / E1：原来两个占半张卡宽度的「效率/经典」大胶囊，占掉整行还挤掉了列表高度。
+                 改成 QQ 那种小方块按键：只留一个字，悬停给一句人话，选中的那块亮着。-->
             <Border Grid.Row="2"
                     Background="#FF161616"
                     BorderBrush="#FF3B3B3B"
                     BorderThickness="0,1,0,0"
-                    Padding="12,10,12,10">
-                <StackPanel>
+                    Padding="12,8,12,8">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+
                     <TextBlock Text="窗口摆法"
                                FontSize="10"
                                Foreground="#FF8A8F99"
-                               Margin="0,0,0,6" />
-                    <UniformGrid Columns="2" Margin="0,0,0,10">
-                        <RadioButton x:Name="ModeEfficiency"
-                                     Content="效率"
-                                     Style="{StaticResource ModeChip}"
-                                     GroupName="LauncherMode"
-                                     Margin="0,0,4,0"
-                                     IsChecked="True"
-                                     Checked="ModeEfficiency_Checked"
-                                     AutomationProperties.AutomationId="Launcher_ModeToggle_Efficiency"
-                                     AutomationProperties.Name="效率模式" />
-                        <RadioButton x:Name="ModeClassic"
-                                     Content="经典"
-                                     Style="{StaticResource ModeChip}"
-                                     GroupName="LauncherMode"
-                                     Margin="4,0,0,0"
-                                     Checked="ModeClassic_Checked"
-                                     AutomationProperties.AutomationId="Launcher_ModeToggle_Classic"
-                                     AutomationProperties.Name="经典模式" />
-                    </UniformGrid>
+                               VerticalAlignment="Center" />
+
+                    <RadioButton x:Name="ModeEfficiency"
+                                 Grid.Column="1"
+                                 Content="效"
+                                 Style="{StaticResource ModeMiniButton}"
+                                 GroupName="LauncherMode"
+                                 IsChecked="True"
+                                 Checked="ModeEfficiency_Checked"
+                                 ToolTip="效率模式：功能窗贴在启动器右边，拖启动器时一起走，挂机时省地方。"
+                                 AutomationProperties.AutomationId="Launcher_ModeToggle_Efficiency"
+                                 AutomationProperties.Name="效率模式"
+                                 AutomationProperties.HelpText="功能窗贴在启动器右边，拖启动器时一起走，挂机时省地方。" />
+                    <RadioButton x:Name="ModeClassic"
+                                 Grid.Column="2"
+                                 Content="经"
+                                 Style="{StaticResource ModeMiniButton}"
+                                 GroupName="LauncherMode"
+                                 Margin="4,0,0,0"
+                                 Checked="ModeClassic_Checked"
+                                 ToolTip="经典模式：每张卡各开一扇窗，各拖各的，想摆哪摆哪。"
+                                 AutomationProperties.AutomationId="Launcher_ModeToggle_Classic"
+                                 AutomationProperties.Name="经典模式"
+                                 AutomationProperties.HelpText="每张卡各开一扇窗，各拖各的，想摆哪摆哪。" />
                     <Button x:Name="ExitButton"
+                            Grid.Column="3"
                             Content="退出"
                             Style="{StaticResource GhostBarButton}"
+                            MinWidth="52"
+                            Margin="8,0,0,0"
                             Click="ExitButton_Click"
                             AutomationProperties.AutomationId="Launcher_ExitButton"
                             AutomationProperties.Name="退出" />
-                </StackPanel>
+                </Grid>
             </Border>
         </Grid>
     </Border>

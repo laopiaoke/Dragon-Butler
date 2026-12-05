@@ -48,21 +48,22 @@ public static class WindowPlacement
     }
 
     /// <summary>
-    /// 启动器被拖走之后，功能窗跟到哪。
+    /// 启动器被拖走之后，功能窗该跟到哪。
     ///
     /// <para>
-    /// 用的是**位移量**而不是重新贴靠：用户可能把功能窗从贴靠位置手动挪开一点，
-    /// 重新贴靠会把这点偏移抹掉，看起来像窗口自己跳了一下。跟着平移才像「连着的」。
+    /// 用的是**相对偏移**（功能窗左上角减启动器左上角），不是逐帧累加位移量。
+    /// 逐帧累加有个真机会踩到的毛病：拖到屏幕边缘时窗口被夹回工作区，
+    /// 那一点点差额被永久留在偏移里；再拖回来，窗口就永远错开一截，
+    /// 看起来像「贴着贴着就散了」。记住偏移、每帧重建，拖回来自动接上。
     /// </para>
     /// </summary>
-    public static LayoutBox FollowBy(LayoutBox current, LayoutBox launcherBefore, LayoutBox launcherAfter, LayoutBox work)
-        => Clamp(
-            new LayoutBox(
-                current.Left + (launcherAfter.Left - launcherBefore.Left),
-                current.Top + (launcherAfter.Top - launcherBefore.Top),
-                current.Width,
-                current.Height),
-            work);
+    public static LayoutBox FollowAnchor(
+        LayoutBox launcher, double offsetX, double offsetY, double width, double height, LayoutBox work)
+        => Clamp(new LayoutBox(launcher.Left + offsetX, launcher.Top + offsetY, width, height), work);
+
+    /// <summary>两个盒子的相对位置。贴靠之后用它记下「那样」是差多少。</summary>
+    public static (double OffsetX, double OffsetY) OffsetOf(LayoutBox launcher, LayoutBox window)
+        => (window.Left - launcher.Left, window.Top - launcher.Top);
 
     /// <summary>
     /// 把窗口整个夹进工作区。工作区比窗口还小时，只保证左上角可见——

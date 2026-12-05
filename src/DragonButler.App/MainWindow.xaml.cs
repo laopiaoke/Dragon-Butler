@@ -175,8 +175,8 @@ public partial class MainWindow : Window
 
         panel.Children.Add(new TextBlock
         {
-            Text = "效率模式下，功能窗贴在启动器右侧；经典模式下各窗独立摆放。"
-                 + "在启动器底部切换，这里只放跟随开关。",
+            Text = "效率模式：功能窗贴在启动器右边，拖启动器它跟着一起走。"
+                 + "经典模式：每张卡各开一扇窗，各拖各的。",
             Style = (Style)Application.Current.FindResource("FeatureWindowText"),
             FontSize = 11,
             LineHeight = 19,
@@ -185,26 +185,13 @@ public partial class MainWindow : Window
                 System.Windows.Media.Color.FromRgb(0x8A, 0x8F, 0x99)),
         });
 
-        var follow = new CheckBox
-        {
-            Content = "移动主窗时功能窗跟随",
-            IsChecked = _manager!.FollowLauncher,
-            Margin = new Thickness(0, 16, 0, 0),
-            FontSize = 12,
-            Foreground = new System.Windows.Media.SolidColorBrush(
-                System.Windows.Media.Color.FromRgb(0xE8, 0xED, 0xF4)),
-        };
-        System.Windows.Automation.AutomationProperties.SetAutomationId(follow, "Settings_FollowToggle");
-        System.Windows.Automation.AutomationProperties.SetName(follow, "移动主窗时功能窗跟随");
-        follow.Checked += (_, _) => _manager!.FollowLauncher = true;
-        follow.Unchecked += (_, _) => _manager!.FollowLauncher = false;
-
-        panel.Children.Add(follow);
-
+        // v2 / E1：这里原来有一个「移动主窗时功能窗跟随」的复选框。
+        // 它就是「假模式」的来源——关掉之后效率模式和经典模式完全一样。
+        // 跟随是效率模式的定义，不是可选项，所以只在下面说清两种模式各自什么样。
         panel.Children.Add(new TextBlock
         {
-            Text = "关掉之后，拖动启动器不会再带动已经打开的窗口——和 QQ 一样，"
-                 + "长条与窗口只是视觉上挨着。",
+            Text = "在启动器底部那个小按键上切换。效率模式没有「不跟随」这一档，"
+                 + "想各拖各的请切到经典模式。",
             Style = (Style)Application.Current.FindResource("FeatureWindowText"),
             FontSize = 11,
             LineHeight = 18,

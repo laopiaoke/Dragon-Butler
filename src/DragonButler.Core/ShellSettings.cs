@@ -22,8 +22,11 @@ public sealed class ShellSettings
 {
     public LauncherMode Mode { get; set; } = LauncherMode.Efficiency;
 
-    /// <summary>效率模式下功能窗是否跟着启动器走。默认开。</summary>
-    public bool FollowLauncher { get; set; } = true;
+    // v2 / E1：这里原来还有一个 FollowLauncher 开关，效率模式下用它决定「窗口跟不跟着走」。
+    // 它正是「假模式」的来源：Mode 写着效率，把那个开关关掉，拖动就不跟了，
+    // 和经典模式的体验完全一样——用户看到的是两个按钮的皮。
+    // 「贴在旁边、一起走」是效率模式的定义，不该再被第二个开关否决，所以字段整个去掉。
+    // 旧 shell.json 里残留的 "FollowLauncher" 读进来会被忽略，不需要迁移。
 
     /// <summary>
     /// 多久没有任何动静算「卡住不动了」，单位分钟。

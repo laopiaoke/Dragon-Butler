@@ -36,8 +36,21 @@ public sealed class WindowManager
     /// <summary>经典模式下每张卡各自那扇窗。</summary>
     private readonly Dictionary<string, FeatureWindow> _open = new(StringComparer.Ordinal);
 
-    /// <summary>启动器上一次被看到的左上角。跟随要用位移量，没有它就只剩重新贴靠。</summary>
+    /// <summary>启动器上一次被看到的左上角。用它算位移，判断这次动是不是真的动了。</summary>
     private Point _lastLauncherPos;
+
+    /// <summary>
+    /// 停泊窗相对启动器左上角的偏移。效率模式的「贴着」就是这个偏移保持不变。
+    ///
+    /// <para>
+    /// 记偏移而不是每帧累加位移：拖到屏幕边缘被夹回工作区时，累加会把差额永久留在里面，
+    /// 再拖回来窗口就永远错开一截。每帧用「启动器位置 + 偏移」重建，拖回来自动接上。
+    /// </para>
+    /// </summary>
+    private Point _dockedOffset;
+
+    /// <summary>正在按启动器位置摆停泊窗。这期间它自己的 LocationChanged 不算「用户挪了」。</summary>
+    private bool _placingDocked;
 
     private ShellSettings _settings;
 
@@ -76,16 +89,9 @@ public sealed class WindowManager
         }
     }
 
-    public bool FollowLauncher
-    {
-        get => _settings.FollowLauncher;
-        set
-        {
-            if (_settings.FollowLauncher == value) return;
-            _settings.FollowLauncher = value;
-            Save();
-        }
-    }
+    // v2 / E1：原来这里有个 FollowLauncher 开关，能在效率模式下把跟随关掉。
+    // 那正是「假模式」的来源——模式写着效率、拖动却不跟，和经典模式一样。
+    // 「贴在旁边、一起走」是效率模式的定义，不能由第二个开关否决，属性已删除。
 
     /// <summary>当前总共开了几扇功能窗。测试数窗口用。</summary>
     public int OpenCount => _settings.Mode == LauncherMode.Efficiency
@@ -120,6 +126,8 @@ public sealed class WindowManager
                 _docked = CreateWindow(cardId, caption, body, status);
                 _dockedCardId = cardId;
                 _docked.Closed += (_, _) => OnDockedClosed();
+                _docked.LocationChanged += OnDockedMoved;
+                _docked.SizeChanged += (_, _) => RememberDockedOffset();
 
                 // 先摆位再 Show：Show 之后再设 Left/Top 会有一段可见的跳位。
                 DockToLauncher(_docked);
@@ -191,6 +199,21 @@ public sealed class WindowManager
         UiDiagnostics.Trace("docked 已关闭");
     }
 
+    /// <summary>
+    /// 用户自己把停泊窗拖开了。重新记一次偏移，之后拖启动器就从新位置起跟。
+    ///
+    /// <para>
+    /// 跟随本身也会触发 <c>LocationChanged</c>——那一段用 <c>_placingDocked</c> 挡掉，
+    /// 否则每帧都会把「被摆到的位置」当成用户意图写回偏移，窗口就再也贴不回去了。
+    /// </para>
+    /// </summary>
+    private void OnDockedMoved(object? sender, EventArgs e)
+    {
+        if (_placingDocked) return;
+        if (_settings.Mode != LauncherMode.Efficiency) return;
+        RememberDockedOffset();
+    }
+
     public void Close(string cardId)
     {
         if (_settings.Mode == LauncherMode.Efficiency)
@@ -247,6 +270,8 @@ public sealed class WindowManager
         _dockedCardId = keepId;
         _docked.CardId = keepId;
         _docked.Closed += (_, _) => OnDockedClosed();
+        _docked.LocationChanged += OnDockedMoved;
+        _docked.SizeChanged += (_, _) => RememberDockedOffset();
         DockToLauncher(_docked);
 
         UiDiagnostics.Trace($"收敛为停泊窗 {keepId}（内容 {caption} / {status}）");
@@ -263,6 +288,8 @@ public sealed class WindowManager
     private void RestoreFromDocked(LauncherMode previous)
     {
         if (_docked == null) return;
+        _docked.LocationChanged -= OnDockedMoved;
+
         if (previous == LauncherMode.Efficiency && _dockedCardId != null)
         {
             _open[_dockedCardId] = _docked;
@@ -287,8 +314,56 @@ public sealed class WindowManager
             window.Height,
             WorkBox());
 
-        window.Left = target.Left;
-        window.Top = target.Top;
+        PlaceDocked(window, target.Left, target.Top);
+        RememberDockedOffset();
+    }
+
+    /// <summary>
+    /// 按启动器当前位置 + 记下的偏移摆放停泊窗。
+    /// 拖动途中每一帧都走这里，所以「贴着」是每帧重建的，不会累积误差。
+    /// </summary>
+    private void FollowDocked()
+    {
+        if (_docked == null || _docked.WindowState == WindowState.Minimized) return;
+        if (double.IsNaN(_docked.Width) || double.IsNaN(_docked.Height)) return;
+
+        LayoutBox target = WindowPlacement.FollowAnchor(
+            LauncherBox(),
+            _dockedOffset.X,
+            _dockedOffset.Y,
+            _docked.Width,
+            _docked.Height,
+            WorkBox());
+
+        PlaceDocked(_docked, target.Left, target.Top);
+    }
+
+    /// <summary>
+    /// 摆停泊窗的位置。摆的过程中把它自己的移动事件屏蔽掉，
+    /// 否则「跟着走」会被误判成「用户手动挪窗」，偏移就记乱了。
+    /// </summary>
+    private void PlaceDocked(FeatureWindow window, double left, double top)
+    {
+        _placingDocked = true;
+        try
+        {
+            if (!double.IsNaN(left)) window.Left = left;
+            if (!double.IsNaN(top)) window.Top = top;
+        }
+        finally
+        {
+            _placingDocked = false;
+        }
+    }
+
+    /// <summary>记下当前停泊窗相对启动器的偏移。贴靠、切模式、用户手动挪之后都要记一次。</summary>
+    private void RememberDockedOffset()
+    {
+        if (_docked == null) return;
+        if (double.IsNaN(_docked.Left) || double.IsNaN(_docked.Top)) return;
+        if (double.IsNaN(_launcher.Left) || double.IsNaN(_launcher.Top)) return;
+
+        _dockedOffset = new Point(_docked.Left - _launcher.Left, _docked.Top - _launcher.Top);
     }
 
     /// <summary>
@@ -333,8 +408,8 @@ public sealed class WindowManager
     /// 启动器被拖走。
     ///
     /// <para>
-    /// 只有「效率模式 + 跟随开关打开」时才动别人的窗。经典模式下窗口各走各的，
-    /// 跟随开关关掉之后也一样——那正是「= QQ 原生行为」的意思。
+    /// 只有效率模式才动别人的窗：停泊窗按记下的偏移跟着走。经典模式下各走各的
+    /// ——那正是两种模式唯一的行为差别，也是「效率模式」这个说法成立的全部依据。
     /// </para>
     /// </summary>
     private void OnLauncherMoved(object? sender, EventArgs e)
@@ -346,35 +421,15 @@ public sealed class WindowManager
         double dy = now.Y - _lastLauncherPos.Y;
         _lastLauncherPos = now;
 
-        UiDiagnostics.Trace($"moved now={now} d=({dx},{dy}) mode={_settings.Mode} follow={_settings.FollowLauncher} open={OpenCount}");
+        UiDiagnostics.Trace($"moved now={now} d=({dx},{dy}) mode={_settings.Mode} docked={_dockedCardId ?? "-"} open={OpenCount}");
 
         if (dx == 0 && dy == 0) return;
-        if (_settings.Mode != LauncherMode.Efficiency || !_settings.FollowLauncher) return;
 
-        LayoutBox work = WorkBox();
-        var before = new LayoutBox(now.X - dx, now.Y - dy, 0, 0);
-        var after = new LayoutBox(now.X, now.Y, 0, 0);
+        // v2 / E1：效率模式恒跟随。原来这里还有 `|| !_settings.FollowLauncher`，
+        // 那个开关一关，效率模式和经典模式的行为就一样了——正是「假模式」的来源。
+        if (_settings.Mode != LauncherMode.Efficiency) return;
 
-        // 效率模式只有一扇窗要看。
-        if (_docked == null || _docked.WindowState == WindowState.Minimized) return;
-
-        LayoutBox moved = WindowPlacement.FollowBy(
-            new LayoutBox(_docked.Left, _docked.Top, _docked.Width, _docked.Height),
-            before,
-            after,
-            work);
-
-        if (double.IsNaN(moved.Left) || double.IsNaN(moved.Top))
-        {
-            // 停泊窗自己还没摆过位，跟着算没有意义——直接按接缝重新贴上去。
-            UiDiagnostics.Trace("follow 停泊窗未就位，改为重新贴靠");
-            DockToLauncher(_docked);
-            return;
-        }
-
-        UiDiagnostics.Trace($"follow 停泊窗 {_docked.Left},{_docked.Top} -> {moved.Left},{moved.Top}");
-        _docked.Left = moved.Left;
-        _docked.Top = moved.Top;
+        FollowDocked();
     }
 
     private LayoutBox LauncherBox()
