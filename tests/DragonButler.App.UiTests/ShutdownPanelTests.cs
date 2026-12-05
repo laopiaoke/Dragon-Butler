@@ -1,7 +1,10 @@
 using System;
+using System.IO;
+using System.Linq;
 using System.Threading;
 using DragonButler.Core;
 using DragonButler.Core.M1;
+using DragonButler.Core.M2;
 using FlaUI.Core.AutomationElements;
 using FlaUI.Core.Input;
 using FlaUI.Core.WindowsAPI;
@@ -181,5 +184,58 @@ public sealed partial class ShellTests
             ShutdownCountdown.MaxSeconds,
             new ShellSettingsStore(shell.SettingsPath).Load().ShutdownSeconds);
         Assert.Contains("9999", Find(feature, "Shutdown_Hint").Name, StringComparison.Ordinal);
+    }
+
+    // ===== v2 / M2-2：「跑完了要不要关」只有一个地方说了算 =====
+
+    [Fact]
+    public void 关机_开关会同步成规则表里那一条()
+    {
+        // 界面上的勾，落在规则表里的 builtin-shutdown 上。
+        // 两处各存一份的结果是「界面写着会关、实际不关」，用户永远查不出来。
+        using var shell = Shell.Launch();
+        Window feature = OpenDragonCard(shell);
+
+        Find(feature, "Shutdown_Enabled").AsCheckBox().Toggle();
+        Thread.Sleep(Settle);
+
+        ShellSettings onDisk = new ShellSettingsStore(shell.SettingsPath).Load();
+        Assert.True(onDisk.ShutdownEnabled);
+
+        RuleDefinition rule = Assert.Single(onDisk.Rules, r => r.Id == RuleSeed.ShutdownId);
+        Assert.True(rule.Enabled);
+        Assert.Equal(RuleTriggerKind.RunFinished, rule.Trigger.Kind);
+        Assert.Equal(new[] { RuleActionKind.Shutdown }, rule.Actions.Select(a => a.Kind));
+    }
+
+    [Fact]
+    public void 关机_判定不再写在执行者里()
+    {
+        // 这一条守的是「统一裁决点」：ShutdownRunner 只负责「开一个能取消的倒计时」，
+        // 「跑完了要不要关」由规则引擎决定。判据是执行者<b>不许再读那个总开关</b>——
+        // 读一次就说明它自己又在判要不要关，于是「界面写着会关、实际不关」的
+        // 老毛病就能长回来。
+        //
+        // 它还留着 ShouldArm，但传的是 enabled: true，只剩「手动停下那趟算不算」这一件事，
+        // 那是用户的另一项设置（ShutdownOnManualStop），规则表表达不了这个粒度。
+        string runner = ReadRepoSource("src/DragonButler.App/M1/ShutdownRunner.cs");
+        Assert.DoesNotContain("ShutdownEnabled", runner, StringComparison.Ordinal);
+
+        string rules = ReadRepoSource("src/DragonButler.App/MainWindow.Rules.cs");
+        Assert.Contains("StartShutdownCountdown", rules, StringComparison.Ordinal);
+    }
+
+    /// <summary>读仓库里的源文件。源码级断言用它，省得把私有方法改成 public。</summary>
+    private static string ReadRepoSource(string relative)
+    {
+        string? dir = AppContext.BaseDirectory;
+        for (int i = 0; i < 8 && dir != null; i++)
+        {
+            string candidate = Path.Combine(dir, relative.Replace('/', Path.DirectorySeparatorChar));
+            if (File.Exists(candidate)) return File.ReadAllText(candidate);
+            dir = Path.GetDirectoryName(dir);
+        }
+
+        throw new FileNotFoundException("找不到源码：" + relative);
     }
 }

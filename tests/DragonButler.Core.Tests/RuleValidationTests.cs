@@ -158,7 +158,10 @@ public sealed class RuleValidationTests
 
         RuleSeed.Normalize(settings);
 
-        Assert.Single(settings.Rules);
+        // v2 / M2-2：清单一共两条。以前只有定时的，关机那条留在 ShutdownRunner 里自己判，
+        // 于是「跑完了该干什么」有两处说了算；现在它也是一条规则。
+        Assert.Equal(2, settings.Rules.Count);
+
         RuleDefinition daily = RuleSeed.Find(settings, RuleSeed.DailyRunId)!;
         Assert.Equal("03:30", daily.Trigger.Time);
         Assert.True(daily.Enabled);
@@ -166,8 +169,22 @@ public sealed class RuleValidationTests
         // 都还在原来那个入口里，没被拆到规则上。
         Assert.Equal(new[] { RuleActionKind.StartRun }, daily.Actions.Select(a => a.Kind));
 
-        // 本阶段只迁移了定时这一条，关机那条仍在 ShutdownRunner 里，不进规则表。
-        Assert.Null(RuleSeed.Find(settings, "builtin-shutdown"));
+        RuleDefinition shutdown = RuleSeed.Find(settings, RuleSeed.ShutdownId)!;
+        Assert.Equal(RuleTriggerKind.RunFinished, shutdown.Trigger.Kind);
+        Assert.Equal(new[] { RuleActionKind.Shutdown }, shutdown.Actions.Select(a => a.Kind));
+        Assert.False(shutdown.Enabled);
+    }
+
+    [Fact]
+    public void 关机开关跟着内置规则走_两个方向都通()
+    {
+        var settings = new ShellSettings { ShutdownEnabled = true };
+        RuleSeed.Normalize(settings);
+        Assert.True(RuleSeed.Find(settings, RuleSeed.ShutdownId)!.Enabled);
+
+        RuleSeed.Find(settings, RuleSeed.ShutdownId)!.Enabled = false;
+        RuleSeed.Project(settings);
+        Assert.False(settings.ShutdownEnabled);
     }
 
     [Fact]
@@ -181,7 +198,7 @@ public sealed class RuleValidationTests
         RuleSeed.Normalize(settings);
 
         Assert.Equal(first, settings.Rules.Count);
-        Assert.Equal(1, first);
+        Assert.Equal(2, first);
     }
 
     [Fact]
@@ -209,7 +226,7 @@ public sealed class RuleValidationTests
         RuleSeed.Normalize(settings);
 
         Assert.NotNull(RuleSeed.Find(settings, "mine"));
-        Assert.Equal(2, settings.Rules.Count);
+        Assert.Equal(3, settings.Rules.Count);
     }
 
     [Fact]
@@ -247,7 +264,11 @@ public sealed class RuleValidationTests
         Assert.True(reloaded.ScheduleEnabled);
 
         Assert.Equal(RuleSeed.CurrentVersion, reloaded.RulesVersion);
-        Assert.Single(reloaded.Rules);
+
+        // 存进去的时候规则表里就有两条内置的，读回来还在。
+        Assert.Equal(2, reloaded.Rules.Count);
+        Assert.NotNull(RuleSeed.Find(reloaded, RuleSeed.DailyRunId));
+        Assert.NotNull(RuleSeed.Find(reloaded, RuleSeed.ShutdownId));
 
         System.IO.File.Delete(path);
     }

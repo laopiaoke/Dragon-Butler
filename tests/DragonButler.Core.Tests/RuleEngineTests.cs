@@ -37,7 +37,7 @@ public sealed class RuleEngineTests
             get { lock (_gate) return _calls.ToList(); }
         }
 
-        public string? Execute(RuleActionKind kind)
+        public string? Execute(RuleActionKind kind, RuleActionContext context)
         {
             ManualResetEventSlim? blocker = BlockOn;
             if (blocker != null && blocker.Equals(BlockOn) && kind == RuleActionKind.StartRun)
@@ -47,8 +47,12 @@ public sealed class RuleEngineTests
             }
 
             lock (_gate) _calls.Add(kind);
+            LastContext = context;
             return Errors.TryGetValue(kind, out string? error) ? error : null;
         }
+
+        /// <summary>最后一次执行时拿到的上下文。用来验「结局有没有传下去」。</summary>
+        public RuleActionContext? LastContext { get; private set; }
     }
 
     private static RuleDefinition Rule(
@@ -368,5 +372,56 @@ public sealed class RuleEngineTests
 
         engine.Fire(RuleTriggerKind.Manual, At(0));
         Assert.True(SpinUntil(() => gate.Calls.Count == 1));
+    }
+
+    // ===== v2 / M2-2：一条龙结束 → 关机，只由规则表说了算 =====
+
+    [Fact]
+    public void 一条龙结束_结局会传给执行者()
+    {
+        // 「关机」要按结局说人话（跑完了 / 失败了 / 你手动停了）。
+        // 那句人话在 App 那侧拼，所以结局必须跟着上下文一起送到执行者手上。
+        var gate = new FakeExecutor();
+        var engine = EngineWith(gate, Rule("s", RuleTriggerKind.RunFinished, true, RuleActionKind.Shutdown));
+
+        var verdict = new RunVerdict(RunPhase.Succeeded, "一条龙跑完了", At(0), null, null);
+        engine.Fire(RuleTriggerKind.RunFinished, At(0), verdict);
+        Assert.True(SpinUntil(() => gate.Calls.Count == 1));
+
+        Assert.NotNull(gate.LastContext);
+        Assert.Same(verdict, gate.LastContext!.Verdict);
+        Assert.Equal(RuleTriggerKind.RunFinished, gate.LastContext.Trigger);
+        Assert.Equal("s 的名字", gate.LastContext.RuleName);
+    }
+
+    [Fact]
+    public void 到点触发_没有结局可以传()
+    {
+        // 定时触发时没有「刚跑完的一趟」，上下文里的结局必须是空的——
+        // 空的不是缺陷，是事实。关机动作靠它判断「现在说不清结局」。
+        var gate = new FakeExecutor();
+        var engine = EngineWith(gate, Rule("d", RuleTriggerKind.AtTime, true, RuleActionKind.StartRun));
+
+        engine.Fire(RuleTriggerKind.AtTime, At(0));
+        Assert.True(SpinUntil(() => gate.Calls.Count == 1));
+
+        Assert.NotNull(gate.LastContext);
+        Assert.Null(gate.LastContext!.Verdict);
+    }
+
+    [Fact]
+    public void 关机开关关着_跑完不关机()
+    {
+        // 这条守的是「开关关掉之后就真的不再自己关」。规则表里有这条规则，
+        // 但 Enabled=false，引擎就不该匹配到它。
+        var gate = new FakeExecutor();
+        RuleDefinition shutdown = Rule("s", RuleTriggerKind.RunFinished, enabled: false, RuleActionKind.Shutdown);
+        var engine = EngineWith(gate, shutdown);
+
+        var verdict = new RunVerdict(RunPhase.Succeeded, "跑完了", At(0), null, null);
+        engine.Fire(RuleTriggerKind.RunFinished, At(0), verdict);
+
+        Assert.True(SpinUntil(() => gate.Calls.Count == 0 && engine.PendingCount == 0));
+        Assert.Empty(gate.Calls);
     }
 }
