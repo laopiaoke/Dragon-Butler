@@ -141,7 +141,19 @@ PASS C/磁盘上的 daily-run 是开着的
 
 代码本身**没有功能改动**：`Dispatch` 是先拆后原样恢复的，最终与 v1 提交 `3c65c5c` 一致。
 
-## 六 证据位置
+## 六 产物与两处比对
+
+| | 本地 `scripts/package-v2.ps1` | CI `dragonbutler-v2-165` |
+|---|---|---|
+| `DragonButler.App.exe` | **72,368,826 B** | **72,356,718 B** |
+| SHA256 | `1245EDBE…AAAAA7` | `8182DF4F…40C72` |
+| `ProductVersion` | `0.1.0+f45d927…` | `0.1.0+f45d927…`（一致） |
+| zip / artifact | zip **66,768,791 B** | artifact **66,916,987 B** |
+| `怎么用.txt` | 13,876 B | 13,876 B，逐字一致（6,653 字符，SHA256 `BFC390CC…02C3`） |
+
+两处包体差 **12,108 B**，是单文件自包含包在 CI 与本地重新压缩的固有差异；`ProductVersion` 与随包说明书的字节完全相同。两边 exe 各跑一次 `--mute-read`，都是退出码 0、`muted=False 音量=40% 原始=0.4`，跑完无残留进程。
+
+## 七 证据位置
 
 - 全部原始证据：`%TEMP%\dragon-butler-v2\m2-real-evidence\`（`timeline-*.jsonl` + 全部 `HHmmss-*.png`）
 - 报告用图：`docs/proto/v2m2real_0{1..6}_*.png`
