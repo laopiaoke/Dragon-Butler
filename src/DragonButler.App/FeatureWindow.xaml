@@ -17,15 +17,23 @@
          拖动时掉帧、截图里也容易出现半透明边。QQ 主面板圆角实测只有 2，
          接近直角，这里干脆用 1px 边框交代边界，观感一致而代价小得多。
          WindowChrome 提供拖动与缩放，CaptionHeight 交给自定义标题栏。 -->
+    <!-- v2 / E1-R：WindowChrome 要给 x:Name——停靠在启动器旁边时要能把它
+         的 CaptionHeight 临时设成 0，标题栏就不再是「拖动条」了。
+         为什么不在标题栏上盖一层吃掉鼠标：那会把最小化/关闭两个按钮一起盖住。 -->
     <shell:WindowChrome.WindowChrome>
-        <shell:WindowChrome CaptionHeight="38"
+        <shell:WindowChrome x:Name="Chrome"
+                            CaptionHeight="38"
                             ResizeBorderThickness="4"
                             GlassFrameThickness="0"
                             CornerRadius="0"
                             UseAeroCaptionButtons="False" />
     </shell:WindowChrome.WindowChrome>
 
-    <Border BorderBrush="#FF3B3B3B" BorderThickness="1" Background="#FF171717">
+    <!-- v2 / E1-R：根边框要给 x:Name。停靠在启动器旁边时，靠接缝那一侧的
+         边框要收掉——两扇窗各画一条 1px 线，中间就变成两条并排的暗线，
+         看起来像「两个东西挨着」。收掉一侧，接缝只剩启动器自己那条线，
+         才像一扇被分成两栏的窗。 -->
+    <Border x:Name="Frame" BorderBrush="#FF3B3B3B" BorderThickness="1" Background="#FF171717">
         <Grid>
             <Grid.RowDefinitions>
                 <RowDefinition Height="38" />
