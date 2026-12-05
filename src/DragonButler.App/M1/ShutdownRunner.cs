@@ -20,9 +20,6 @@ internal sealed class ShutdownRunner : IDisposable
     private readonly ShellSettingsStore _store;
     private readonly DispatcherTimer _timer;
 
-    /// <summary>已经处理过的那一趟，避免同一趟被反复武装。</summary>
-    private RunVerdict? _handled;
-
     /// <summary>上一轮是怎么收的，给界面显示用。</summary>
     private string _lastNote = "";
 
@@ -50,60 +47,57 @@ internal sealed class ShutdownRunner : IDisposable
     public ShellSettings Settings => _store.Load();
 
     /// <summary>
-    /// 每拍问一次：这一趟结束了没有、该不该开倒计时、倒计时到点了没有。
+    /// 由规则引擎决定「该关机了」之后调用：开一个能取消的倒计时。
     ///
     /// <para>
-    /// 由 <c>BgiRunSession.Changed</c> 和定时器双重驱动。两处都调是刻意的：
-    /// 运行对象刚判定完的那一刻界面要立刻出现倒计时（不能等到下一拍），
-    /// 而倒计时走秒又必须有自己的时钟。
+    /// v2 / M2-2 之前，这个方法的位置上叫 <c>NoteRun</c>，它自己读开关、
+    /// 自己判「这一趟该不该关」——于是「跑完了该干什么」有两处说了算：
+    /// 规则引擎一处、这里一处。现在这里只剩「给你开一个能取消的倒计时」，
+    /// 该不该开由规则表决定（<c>builtin-shutdown</c> 那条规则）。
+    /// </para>
+    ///
+    /// <para>
+    /// 返回值：<c>null</c> = 倒计时开起来了（或者本来就有一个在走）；
+    /// 非空 = 没开，那句话直接进留痕。
     /// </para>
     /// </summary>
-    public void NoteRun(BgiRunSession? session)
+    public string? StartCountdown(RunPhase phase, string reason)
     {
-        if (session == null) return;
-
-        RunVerdict? verdict = session.Supervisor.Verdict;
-        if (verdict == null) return;
-
-        // 同一趟只处理一次。留痕里那一条 RunVerdict 是不可变对象，引用相等就够。
-        if (ReferenceEquals(_handled, verdict)) return;
-        _handled = verdict;
-
         ShellSettings settings = _store.Load();
-        bool should = ShutdownCountdown.ShouldArm(
-            verdict.Phase,
-            settings.ShutdownEnabled,
-            settings.ShutdownOnManualStop);
 
-        if (!should)
+        // 手动停下的那一趟要不要关，是用户的一项设置，不是规则能表达的粒度。
+        // 放在这里判，是因为它必须和「倒计时怎么开」在一起——分成两处就会出现
+        // 界面写着「会关」而实际不关。
+        if (!ShutdownCountdown.ShouldArm(phase, enabled: true, settings.ShutdownOnManualStop))
         {
-            // 开关关着的时候不要留一条「本来要关但没关」的噪音，
-            // 但手动停下又没勾这条，值得说一句：用户可能以为它会关。
-            if (ShutdownCountdown.KindOf(verdict.Phase) == RunEndKind.Stopped
-                && settings.ShutdownEnabled
-                && !settings.ShutdownOnManualStop)
-            {
-                _lastNote = "这一趟是你手动停的，按设置不会自动关机。";
-                Changed?.Invoke();
-            }
-
-            return;
+            _lastNote = "这一趟是你手动停的，按设置不会自动关机。";
+            Changed?.Invoke();
+            return _lastNote;
         }
 
-        RunEndKind kind = ShutdownCountdown.KindOf(verdict.Phase);
+        RunEndKind kind = ShutdownCountdown.KindOf(phase);
         int seconds = ShutdownCountdown.ClampSeconds(settings.ShutdownSeconds);
 
-        if (!Countdown.Arm(kind, verdict.Reason, DateTimeOffset.Now, seconds))
+        if (!Countdown.Arm(kind, reason, DateTimeOffset.Now, seconds))
         {
             // 已经有一个在走了（比如上一趟还没走完又触发了一次），不重开。
-            return;
+            return null;
         }
 
         _lastNote = "";
         Journal("倒计时开始",
-            $"{ShutdownCountdown.DescribeKind(kind)}（{verdict.Reason}）→ {seconds} 秒后关机");
+            $"{ShutdownCountdown.DescribeKind(kind)}（{reason}）→ {seconds} 秒后关机");
 
         _timer.Start();
+        Changed?.Invoke();
+        return null;
+    }
+
+    /// <summary>写一句给人看的说明（比如「这一趟是你手动停的，按设置不会自动关机」）。</summary>
+    public void Note(string text)
+    {
+        if (string.IsNullOrEmpty(text) || _lastNote == text) return;
+        _lastNote = text;
         Changed?.Invoke();
     }
 

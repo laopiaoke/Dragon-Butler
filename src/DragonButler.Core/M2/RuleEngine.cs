@@ -7,6 +7,21 @@ using System.Threading.Tasks;
 namespace DragonButler.Core.M2;
 
 /// <summary>
+/// 一次触发里，动作执行者需要的全部上下文。
+///
+/// <para>
+/// <see cref="Verdict"/> 只在「一条龙结束」这条触发上有值。它存在的理由很实际：
+/// 「关机」这个动作要按结局说人话（跑完了 / 失败了 / 你手动停了），
+/// 而引擎本身不认识一条龙，也不该认识。
+/// </para>
+/// </summary>
+public sealed record RuleActionContext(
+    RuleTriggerKind Trigger,
+    string RuleId,
+    string RuleName,
+    M1.RunVerdict? Verdict);
+
+/// <summary>
 /// 动作真正的执行者。引擎只决定「什么时候、按什么顺序」，
 /// 「怎么开跑一条龙」这件事留在 App 那一侧——那里才有进程、COM、窗口。
 ///
@@ -18,7 +33,7 @@ namespace DragonButler.Core.M2;
 public interface IRuleActionExecutor
 {
     /// <summary>执行一个动作。必须快速返回：<see cref="RuleActionKind.StartRun"/> 只负责「启动」，不等一条龙跑完。</summary>
-    string? Execute(RuleActionKind kind);
+    string? Execute(RuleActionKind kind, RuleActionContext context);
 }
 
 /// <summary>
@@ -116,8 +131,13 @@ public sealed class RuleEngine
     /// <para>
     /// 这个方法不阻塞：匹配、去重、入队，然后交给后台把队列跑空。
     /// </para>
+    ///
+    /// <para>
+    /// <paramref name="verdict"/> 只在「一条龙结束」这条触发上有值，
+    /// 由调用方从运行对象上取下来传进来——引擎不持有运行对象。
+    /// </para>
     /// </summary>
-    public void Fire(RuleTriggerKind kind, DateTimeOffset now)
+    public void Fire(RuleTriggerKind kind, DateTimeOffset now, M1.RunVerdict? verdict = null)
     {
         if (_stopped) return;
 
@@ -148,7 +168,7 @@ public sealed class RuleEngine
             lock (_gate)
             {
                 _lastFired[rule.Id] = now;
-                _queue.Enqueue(new RuleJob(rule, now));
+                _queue.Enqueue(new RuleJob(rule, now, verdict));
                 if (_draining) continue;
                 _draining = true;
             }
@@ -184,7 +204,7 @@ public sealed class RuleEngine
 
         lock (_gate)
         {
-            _queue.Enqueue(new RuleJob(rule, now));
+            _queue.Enqueue(new RuleJob(rule, now, null));
             if (_draining) return;
             _draining = true;
         }
@@ -251,12 +271,14 @@ public sealed class RuleEngine
         var steps = new List<string>();
         bool anyFailed = false;
 
+        var context = new RuleActionContext(job.Rule.Trigger?.Kind ?? RuleTriggerKind.Manual, job.Rule.Id, job.Rule.Name, job.Verdict);
+
         foreach (RuleAction action in job.Rule.Actions)
         {
             string? error;
             try
             {
-                error = _executor.Execute(action.Kind);
+                error = _executor.Execute(action.Kind, context);
             }
             catch (Exception ex)
             {
@@ -294,5 +316,5 @@ public sealed class RuleEngine
 
     private static string DescribeKind(RuleTriggerKind kind) => RuleValidator.Describe(kind) + "触发";
 
-    private sealed record RuleJob(RuleDefinition Rule, DateTimeOffset At);
+    private sealed record RuleJob(RuleDefinition Rule, DateTimeOffset At, M1.RunVerdict? Verdict);
 }

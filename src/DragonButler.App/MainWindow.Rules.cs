@@ -1,6 +1,7 @@
 using System;
 using DragonButler.Core;
 using DragonButler.App.M1;
+using DragonButler.Core.M1;
 using DragonButler.Core.M2;
 
 namespace DragonButler.App;
@@ -69,6 +70,42 @@ public partial class MainWindow
     }
 
     /// <summary>
+    /// 一趟结束时：把「跑完了」这件事交给规则引擎。
+    ///
+    /// <para>
+    /// 调用点必须是在「亮屏 → 恢复声音」之后——用户点取消关机时，
+    /// 屏幕和声音都已经是回来的状态。
+    /// </para>
+    ///
+    /// <para>
+    /// v2 / M2-2：这是「跑完之后该干什么」的唯一入口。以前还有一条
+    /// <c>ShutdownRunner.NoteRun</c> 自己判该不该关，现在它不再自己判，
+    /// 只负责把引擎要的倒计时开起来。
+    /// </para>
+    /// </summary>
+    private void FireRunFinishedRules()
+    {
+        RunVerdict? verdict = _bgi?.Supervisor.Verdict;
+        if (verdict == null) return;
+
+        ShellSettings settings = _store.Load();
+        RuleSeed.Normalize(settings);
+
+        RuleEngine engine = EnsureRules();
+        engine.Rules = settings.Rules;
+
+        // 同一趟只交一次。verdict 是不可变对象，引用相等就够——
+        // 每一拍都调这里，没有这道闸门会反复触发。
+        if (ReferenceEquals(_lastFiredVerdict, verdict)) return;
+        _lastFiredVerdict = verdict;
+
+        engine.Fire(RuleTriggerKind.RunFinished, DateTimeOffset.Now, verdict);
+    }
+
+    /// <summary>已经交给过引擎的那一条判定，避免同一趟反复触发。</summary>
+    private RunVerdict? _lastFiredVerdict;
+
+    /// <summary>
     /// 规则动作的执行者。所有副作用都从这里出去，引擎本身不认识窗口和进程。
     /// </summary>
     private sealed class WindowRuleExecutor : IRuleActionExecutor
@@ -77,26 +114,35 @@ public partial class MainWindow
 
         public WindowRuleExecutor(MainWindow owner) => _owner = owner;
 
-        public string? Execute(RuleActionKind kind)
+        public string? Execute(RuleActionKind kind, RuleActionContext context)
         {
             switch (kind)
             {
                 case RuleActionKind.StartRun:
-                    return _owner.StartDragonBySchedule();
+                    // 定时那一条走「定时开跑」；别的触发（将来手动 / 一条龙结束）
+                    // 走普通开跑，留痕里不会写「定时触发」这种不对的话。
+                    return context.Trigger == RuleTriggerKind.AtTime
+                        ? _owner.StartDragonBySchedule()
+                        : _owner.StartDragonByManualRule();
 
                 case RuleActionKind.Mute:
+                    // 静音的「还原」不挂在动作后面，而是跟着这一趟跑的生命周期：
+                    // 跑完 / 失败 / 手动停 / 没起来，四条路都会走到 RestoreAfterRun。
+                    // 所以这里只管关，不管还。
+                    return _owner.MuteBeforeRun($"规则触发「{context.RuleName}」");
+
                 case RuleActionKind.ScreenOff:
+                    return _owner.ScreenBeforeRunRule($"规则触发「{context.RuleName}」");
+
                 case RuleActionKind.Shutdown:
-                    // 第一阶段只接了「开跑一条龙」。
-                    //
-                    // 另外三个不是做不出来，是不该这么接：现在的静音、关屏都是「跟着一趟跑」
-                    // 的状态（开跑前关、跑完还原），单独当成一个规则动作就变成「关了之后谁也不还」
-                    // ——那是新能力，任务书明确不许这一轮加。关机则已经有自己那条判定路
-                    // （ShutdownRunner 靠 RunVerdict 引用相等保证一趟只处理一次），
-                    // 再挂一条会变成两个地方对同一次「跑完了」做决定。
-                    //
-                    // 这里如实说「还没接上」，而不是假装成功：规则要真被执行过，留痕里就得看得见。
-                    return $"「{RuleValidator.Describe(kind)}」这个动作这一版还没接上，只有「开跑一条龙」能用。";
+                    if (context.Verdict == null)
+                    {
+                        // 关机要按结局说人话（跑完了 / 失败了 / 你手动停了）。
+                        // 没有这一趟的判定，就不知道该说哪一句。
+                        return "「关机」只接在「一条龙结束」后面：这次触发没有刚跑完的一趟，不知道该按什么结局说。";
+                    }
+
+                    return _owner.StartShutdownCountdown(context.Verdict, context.RuleName);
 
                 default:
                     return "不认识的动作。";

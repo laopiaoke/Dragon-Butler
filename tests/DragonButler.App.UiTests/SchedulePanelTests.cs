@@ -91,8 +91,8 @@ public sealed partial class ShellTests
 
         // v2 / M2：界面上那一份和规则里那一份必须是同一个值。定时这一环现在走规则
         // 引擎，所以「保存成功」得同时体现在 Rules 里，而不只是老字段。
-        RuleDefinition daily = Assert.Single(onDisk.Rules);
-        Assert.Equal(RuleSeed.DailyRunId, daily.Id);
+        // v2 / M2-2：规则表里另有一条「一条龙跑完就关机」，所以按 Id 取而不是 Assert.Single。
+        RuleDefinition daily = Assert.Single(onDisk.Rules, r => r.Id == RuleSeed.DailyRunId);
         Assert.True(daily.Enabled);
         Assert.Equal(RuleTriggerKind.AtTime, daily.Trigger.Kind);
         Assert.Equal("03:07", daily.Trigger.Time);
@@ -125,7 +125,7 @@ public sealed partial class ShellTests
         Assert.Equal("04:15", onDisk.ScheduleTime);
 
         // 取消只是把开关关掉，规则这条还在、时间也还留着。
-        RuleDefinition daily = Assert.Single(onDisk.Rules);
+        RuleDefinition daily = Assert.Single(onDisk.Rules, r => r.Id == RuleSeed.DailyRunId);
         Assert.False(daily.Enabled);
         Assert.Equal("04:15", daily.Trigger.Time);
     }

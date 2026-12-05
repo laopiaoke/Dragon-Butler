@@ -60,12 +60,16 @@ public partial class MainWindow
     /// 关屏失败不拦开跑——用户要的是跑一条龙，不是关灯。失败原因写进界面上那一行。
     /// </para>
     /// </summary>
-    private void ScreenBeforeRun(string reason)
+    private string? ScreenBeforeRun(string reason)
     {
         ScreenRunner screen = EnsureScreen();
         string? problem = screen.OnRunStarted(reason);
         _screenLastProblem = problem ?? "";
+        return problem;
     }
+
+    /// <summary>规则表里的「关屏」动作：只负责关，不负责还（还原跟着这一趟的生命周期走）。</summary>
+    private string? ScreenBeforeRunRule(string reason) => ScreenBeforeRun(reason);
 
     /// <summary>
     /// 一趟结束时：先把屏幕点亮，再让别的事情继续。
