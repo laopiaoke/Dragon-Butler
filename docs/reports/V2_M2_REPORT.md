@@ -182,7 +182,36 @@
 
 ---
 
-## 六 改动清单
+## 六 产物与两处比对
+
+### 6.1 本地产物（`scripts/package-v2.ps1`）
+
+| 项 | 值 |
+| --- | --- |
+| 程序 | `发布\v2\DragonButler-v2-v0.1-win-x64\DragonButler.App.exe` |
+| exe 大小 | 72,368,816 字节 |
+| exe SHA256 | `EB86999C354767E129CFBC2ED084D0A58E35B3AC4121B3DEAF9B62430C61F493` |
+| 压缩包 | `发布\v2\DragonButler-v2-v0.1-win-x64.zip` |
+| 压缩包大小 / SHA256 | 66,768,767 字节 / `9E6EE53F077AD546886744368D18B16B0250F736164E513213BFE3CE9A640B11` |
+| ProductVersion | `0.1.0+77718bc59b4fd4e75906d1e9f7492dde6cb65201` |
+| 冒烟（`--mute-read`） | 退出码 0，输出 `muted=False 音量=40% 原始=0.4` |
+
+### 6.2 CI 产物（run 47496290125，artifact `dragonbutler-v2-163`）
+
+用 `curl.exe -sL --ssl-no-revoke` 真实下载 66,916,951 字节后解压核对：
+
+| 项 | CI 产物 | 本地产物 | 说明 |
+| --- | --- | --- | --- |
+| `DragonButler.App.exe` | 72,356,710 | 72,368,816 | 差 12,106 字节，单文件自解压包固有差异 |
+| exe SHA256 | `4F67D7D4…6845CADD` | `EB86999C…0C61F493` | 同上 |
+| `怎么用.txt` | 13,876 | 13,876 | 字节一致 |
+| ProductVersion | `0.1.0+77718bc…` | `0.1.0+77718bc…` | 同一提交 |
+| 冒烟（`--mute-read`） | 退出码 0，`muted=False 音量=40%` | 同 | — |
+
+两处差异只在单文件打包的压缩排布，功能identical；文档用本次改动后的 `怎么用.txt`，两边一致。
+
+---
+## 七 改动清单
 
 新增：
 
