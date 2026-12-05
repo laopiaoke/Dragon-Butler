@@ -192,7 +192,7 @@
 - 版本 1.3.0；自查见 `PHASE2_REPORT.md`（队列/重试/中止/超时/悬置/锚点/防打扰/残留/冲突/度假/DRYRUN/自动寻找全部用 StubTool 跑过）。
 - 附录 B 人工验收通过；`AfterRunDryRun` 默认改为 `false`（跑完动作真实生效）。
 - 已发 tag `v1.3.0` 与 `v1.3.1`，Release：
-  <https://github.com/laopiaoke/Dragon-Butler/releases/tag/v1.3.1>
+  <https://github.com/laopiaoke/J-Simple-Tool/releases/tag/v1.3.1>
   （资产：`Dragon-Butler-v1.3.1-win-x64.zip` 解压即用、`Dragon-Butler-v1.3.1-win-x64-runtime-dependent.zip`）；
   v1.3.0 的 Release 正文已补"下载哪个"说明。
 

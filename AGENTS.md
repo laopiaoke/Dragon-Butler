@@ -14,7 +14,7 @@
 - 主工程：`Dragon Butler/`（`Dragon Butler.csproj`，隐式编译，新增 `.cs` 自动纳入）
 - 测试探针：`tests/CoordinatorProbe/`（84 入口 + `ui` 渲染截图）；替身程序：`tests/StubTool/`
 - 打包：`scripts/package.ps1`；发布说明抽取：`scripts/release-notes.ps1`
-- 分支 `main`，远端 `https://github.com/laopiaoke/Dragon-Butler.git`
+- 分支 `main`，远端 `https://github.com/laopiaoke/J-Simple-Tool.git`
 
 ## 产品决议（v2 增补，任何任务不得推翻）
 

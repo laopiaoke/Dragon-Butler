@@ -185,7 +185,7 @@ QQ 切换单栏/双栏是布局重排，没有额外动画。我们这边切换�
 
 `FileVersion=0.1.0.0`、`ProductVersion=0.1.0+04770871607b7b501919fcf0ae05ef6bfd4af0d7`（合并提交 `0477087`）。
 
-CI run [47452818135](https://github.com/laopiaoke/Dragon-Butler/actions/runs/47452818135) 全绿，产出 artifact `dragonbutler-v2-159`（66,907,201 B）。用 `curl.exe -sL --ssl-no-revoke -C -` 下载（第一次 `exit=56` 断在 49.5 MB，续传补齐），解压核对：
+CI run [47452818135](https://github.com/laopiaoke/J-Simple-Tool/actions/runs/47452818135) 全绿，产出 artifact `dragonbutler-v2-159`（66,907,201 B）。用 `curl.exe -sL --ssl-no-revoke -C -` 下载（第一次 `exit=56` 断在 49.5 MB，续传补齐），解压核对：
 
 | 项目 | CI 包 | 本地包 |
 |---|---|---|

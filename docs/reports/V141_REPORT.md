@@ -206,7 +206,7 @@
 | `Dragon Butler/Dragon Butler.csproj` 版本 | 1.40.0 → **1.41.0**（Version / FileVersion / AssemblyVersion） |
 | `发布\Dragon-Butler-v1.41-win-x64-portable.zip` | 67.23 MB · sha256 `A0F4F134749B54F4AC9E82525A995A1A97487E557B20B1EAA7CBBCC79868E9B0`（CI 打出并上传的那一份，`发布` 目录已与线上对齐） |
 | `发布\Dragon-Butler-v1.41-win-x64-runtime-dependent.zip` | 2.73 MB · sha256 `E6B17C9D590479FBF970F8AA0C563138F4E4DB186203191A2096658BAE8D30A8`（同上） |
-| GitHub Release | <https://github.com/laopiaoke/Dragon-Butler/releases/tag/v1.41> · Latest · 两个包已上传 |
+| GitHub Release | <https://github.com/laopiaoke/J-Simple-Tool/releases/tag/v1.41> · Latest · 两个包已上传 |
 | `发布\SHA256SUMS.txt` | 按线上产物重写，两份自校验一致 |
 | `docs/使用说明.txt` | 264 → 305 行，全面对齐 v1.41（五步向导、四页签、五类设置、日报、日志入口、新数据目录），并已打进两个 zip |
 | `README.md` / `README.en.md` | 按 v1.41 重写：四页签表、五步向导、设置五类表、日报四块、界面速览、四条新 FAQ、构建命令改 `all` |

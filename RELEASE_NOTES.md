@@ -1579,7 +1579,7 @@ ABGI 改一条龙配置时会校验 `revision`，冲突就拒写。我们照这�
 
 # v1.12 看得清才用得顺
 
-> 已发布：<https://github.com/laopiaoke/Dragon-Butler/releases/tag/v1.12>
+> 已发布：<https://github.com/laopiaoke/J-Simple-Tool/releases/tag/v1.12>
 
 ## 变更
 
@@ -1613,7 +1613,7 @@ ABGI 改一条龙配置时会校验 `revision`，冲突就拒写。我们照这�
 
 # v1.11 能被 AI 调用了
 
-> 已发布：<https://github.com/laopiaoke/Dragon-Butler/releases/tag/v1.11>
+> 已发布：<https://github.com/laopiaoke/J-Simple-Tool/releases/tag/v1.11>
 
 ## 变更
 
@@ -1642,7 +1642,7 @@ ABGI 改一条龙配置时会校验 `revision`，冲突就拒写。我们照这�
 
 # v1.10 这趟到底赚了多少
 
-> 已发布：<https://github.com/laopiaoke/Dragon-Butler/releases/tag/v1.10>
+> 已发布：<https://github.com/laopiaoke/J-Simple-Tool/releases/tag/v1.10>
 
 ## 变更
 
@@ -1672,7 +1672,7 @@ ABGI 改一条龙配置时会校验 `revision`，冲突就拒写。我们照这�
 
 # v1.9 排队讲道理
 
-> 已发布：<https://github.com/laopiaoke/Dragon-Butler/releases/tag/v1.9>
+> 已发布：<https://github.com/laopiaoke/J-Simple-Tool/releases/tag/v1.9>
 
 ## 变更
 
@@ -1701,7 +1701,7 @@ ABGI 改一条龙配置时会校验 `revision`，冲突就拒写。我们照这�
 - 版本提醒只覆盖 BetterGI 本体；BGI 里的脚本、模型、配置组更新不在它的视野里
 # v1.8 顺手与一眼可见
 
-> 已发布：<https://github.com/laopiaoke/Dragon-Butler/releases/tag/v1.8>
+> 已发布：<https://github.com/laopiaoke/J-Simple-Tool/releases/tag/v1.8>
 
 ## 变更
 - **全局热键（默认关）**：`Ctrl+Alt+R` 开跑、`Ctrl+Alt+S` 停止，游戏全屏时也管用。组合键可自己改；写法不对会退回原值并告诉你格式
@@ -1728,7 +1728,7 @@ ABGI 改一条龙配置时会校验 `revision`，冲突就拒写。我们照这�
 
 # v1.7 遥控与周报
 
-> 已发布：<https://github.com/laopiaoke/Dragon-Butler/releases/tag/v1.7>
+> 已发布：<https://github.com/laopiaoke/J-Simple-Tool/releases/tag/v1.7>
 
 ## 变更
 - **本机控制 API**：脚本、快捷方式、AI 助手现在可以直接指挥它——`/api/status` 查状态、`/api/start` 开跑、`/api/stop` 停止、`/api/run?tool=bettergi` 单跑一个工具。请求头 `X-Butler-Token` 带 32 位令牌。**默认关**；关着时连「这里有个接口」都不会暴露（一律 404）
@@ -1752,7 +1752,7 @@ ABGI 改一条龙配置时会校验 `revision`，冲突就拒写。我们照这�
 
 # v1.6 可靠性闭环
 
-> 已发布：<https://github.com/laopiaoke/Dragon-Butler/releases/tag/v1.6>
+> 已发布：<https://github.com/laopiaoke/J-Simple-Tool/releases/tag/v1.6>
 
 ## 变更
 - **定时补跑**：以前定时要求「小时和分钟精确相等」，只记日期——电脑睡眠、程序没开、上一轮没跑完，跨过那一分钟今天就永久错过。现在允许一个补跑窗口（默认 120 分钟，可调可关），错过会补跑并在日志里写明「补跑（计划 08:00，实际 09:12）」
@@ -1779,7 +1779,7 @@ ABGI 改一条龙配置时会校验 `revision`，冲突就拒写。我们照这�
 
 # v1.5.0 按日计划 · 自由接入
 
-> 已发布：<https://github.com/laopiaoke/Dragon-Butler/releases/tag/v1.5.0>
+> 已发布：<https://github.com/laopiaoke/J-Simple-Tool/releases/tag/v1.5.0>
 
 ## 新增
 - **按日计划**：一周七天各跑各的工具组合，周本和日常可以自动分开；空着的那天到点会跳过并提醒你
@@ -1807,7 +1807,7 @@ ABGI 改一条龙配置时会校验 `revision`，冲突就拒写。我们照这�
 
 # v1.4.0 挂机护航 · 自定义工具
 
-> 已发布：<https://github.com/laopiaoke/Dragon-Butler/releases/tag/v1.4.0>
+> 已发布：<https://github.com/laopiaoke/J-Simple-Tool/releases/tag/v1.4.0>
 
 ## 新增
 - **挂机护航**：队列跑起来后自动按住系统——不空闲睡眠、不因 Windows 更新弹重启、不弹屏保；队列结束（跑完 / 失败 / 手动停止）只还原真正改过的项，不需要配置，也不改你的电源计划
@@ -1836,7 +1836,7 @@ ABGI 改一条龙配置时会校验 `revision`，冲突就拒写。我们照这�
 
 # v1.3.1 完成判定补强
 
-> 已发布：<https://github.com/laopiaoke/Dragon-Butler/releases/tag/v1.3.1>
+> 已发布：<https://github.com/laopiaoke/J-Simple-Tool/releases/tag/v1.3.1>
 
 ## 修复
 - BetterGI 跑完不关游戏、又没配 Webhook 时，不再一直等到宽限后停下队列：新增"BGI 进程正常退出（退出码 0）"作为互证副信号
@@ -1851,7 +1851,7 @@ ABGI 改一条龙配置时会校验 `revision`，冲突就拒写。我们照这�
 
 # v1.3.0 睡前一键，多游戏排队
 
-> 已发布：<https://github.com/laopiaoke/Dragon-Butler/releases/tag/v1.3.0>（tag `v1.3.0`）
+> 已发布：<https://github.com/laopiaoke/J-Simple-Tool/releases/tag/v1.3.0>（tag `v1.3.0`）
 
 ## 新增
 - 多游戏排队：勾选 BetterGI / 三月七助手 / ok-ww，点"一键开跑"，依次自动执行

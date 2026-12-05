@@ -218,7 +218,7 @@ v2 现在用的判据是「时间」——`NoProgressThreshold`，默认 30 分�
 | 真机无进展链 | 41 秒触发，只喊一次，不打断运行 |
 | 重跑提示 | 失败后再开，橙条出现且文案含真实结束原因 |
 | `scripts\verify.ps1` 全套 | 27 组探针 / 62 单测 / 13 条 FlaUI 真启动 / 文件大小 / 零滚动，全绿 |
-| 合并进 main | `24514d9`（`--no-ff`），CI run [46667042545](https://github.com/laopiaoke/Dragon-Butler/actions/runs/46667042545) `conclusion=success` |
+| 合并进 main | `24514d9`（`--no-ff`），CI run [46667042545](https://github.com/laopiaoke/J-Simple-Tool/actions/runs/46667042545) `conclusion=success` |
 
 ---
 

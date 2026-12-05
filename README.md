@@ -13,8 +13,8 @@
   <img alt="platform" src="https://img.shields.io/badge/Windows-10%2F11%20x64-0078D4?style=flat-square">
   <img alt="dotnet" src="https://img.shields.io/badge/.NET-8.0-512BD4?style=flat-square">
   <img alt="license" src="https://img.shields.io/badge/license-AGPL--3.0-6E7681?style=flat-square">
-  <a href="https://github.com/laopiaoke/Dragon-Butler/releases/latest"><img alt="release" src="https://img.shields.io/github/v/release/laopiaoke/Dragon-Butler?color=2EA043&style=flat-square"></a>
-  <a href="https://github.com/laopiaoke/Dragon-Butler/stargazers"><img alt="stars" src="https://img.shields.io/github/stars/laopiaoke/Dragon-Butler?color=2EA043&style=flat-square"></a>
+  <a href="https://github.com/laopiaoke/J-Simple-Tool/releases/latest"><img alt="release" src="https://img.shields.io/github/v/release/laopiaoke/J-Simple-Tool?color=2EA043&style=flat-square"></a>
+  <a href="https://github.com/laopiaoke/J-Simple-Tool/stargazers"><img alt="stars" src="https://img.shields.io/github/stars/laopiaoke/J-Simple-Tool?color=2EA043&style=flat-square"></a>
 </p>
 
 <p align="center">
@@ -43,7 +43,7 @@
 
 ## 下载与快速开始
 
-1. 前往 [Releases](https://github.com/laopiaoke/Dragon-Butler/releases/latest) 下载压缩包：
+1. 前往 [Releases](https://github.com/laopiaoke/J-Simple-Tool/releases/latest) 下载压缩包：
    - **portable 版**（下载约 65 MB，解压后约 158 MB）：自带 .NET 8 运行时，解压即用。
    - **runtime-dependent 版**（下载约 2.7 MB）：需本机已安装 .NET 8 桌面运行时。
 2. 解压后运行 `Dragon Butler.exe`，在 UAC 提示中选择「是」（程序需要跨会话外进程管理与停止目标工具进程）。

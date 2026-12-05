@@ -218,7 +218,7 @@ qq-process-present count=10 pids=3184,4008,9228,13076,13236,13424,15080,16080,16
 
 `ProductVersion = 0.1.0+bc3c755630f9728d2ef74595bd25fe25648a3f71`，`FileVersion = 0.1.0.0`。
 
-CI（run [47471010384](https://github.com/laopiaoke/Dragon-Butler/actions/runs/47471010384)，结论 `success`，`headSha = bc3c755`）的产物 `dragonbutler-v2-161`：
+CI（run [47471010384](https://github.com/laopiaoke/J-Simple-Tool/actions/runs/47471010384)，结论 `success`，`headSha = bc3c755`）的产物 `dragonbutler-v2-161`：
 
 | 项 | CI | 本地 | 判定 |
 |---|---|---|---|

@@ -36,11 +36,11 @@ $expect = 0
 if ($ArtifactId) {
     $meta = & curl.exe -s --ssl-no-revoke -H "Accept: application/vnd.github+json" `
         -H "Authorization: Bearer $(& gh auth token)" `
-        "https://api.github.com/repos/laopiaoke/Dragon-Butler/actions/artifacts/$ArtifactId" 2>$null
+        "https://api.github.com/repos/laopiaoke/J-Simple-Tool/actions/artifacts/$ArtifactId" 2>$null
     $node = $meta | ConvertFrom-Json
     $expect = [int64]$node.size_in_bytes
     Write-Host ("产物 {0}，{1:N0} B（{2:N1} MB）" -f $node.name, $expect, ($expect / 1MB))
-    $url = "https://api.github.com/repos/laopiaoke/Dragon-Butler/actions/artifacts/$ArtifactId/zip"
+    $url = "https://api.github.com/repos/laopiaoke/J-Simple-Tool/actions/artifacts/$ArtifactId/zip"
 }
 elseif ($ReleaseTag) {
     $rel = & gh release view $ReleaseTag --json assets | ConvertFrom-Json
