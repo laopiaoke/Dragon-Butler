@@ -4,7 +4,12 @@
 
 ## 这是什么
 
-Dragon-Butler（一条龙管家）：Windows 桌面小工具，替人按下「开始挂机」、盯着跑完、跑完做事。WPF + .NET 8，单进程，无服务端。
+仓库里同时住着两个产品，别混：
+
+- **v2（当前在做的）**：对外名 **J的简单工具**（英文 **J's Simple Tool**），工程 `src/DragonButler.App/`，程序集名 `JSimpleTool`（产物 `JSimpleTool.exe`），打包 `scripts/package-v2.ps1`，产物在 `发布\v2\`。
+- **v1（冻结，只维护不发新功能）**：对外名一条龙管家 / Dragon Butler，工程 `Dragon Butler/`，打包 `scripts/package.ps1`。
+
+命名边界（v2/N1 定）：改名只到「对外可见名 + 程序集名 + 打包产物」，**命名空间 `DragonButler.*` 与源码目录 `src/DragonButler.App/` 不动**（和 v1 共用前缀，改了必然波及冻结区）；`AutoStart.ValueName` 也保持 `"DragonButler"`（那是注册表里已登记条目的键，改了会让老朋友变孤儿）。
 
 - 主工程：`Dragon Butler/`（`Dragon Butler.csproj`，隐式编译，新增 `.cs` 自动纳入）
 - 测试探针：`tests/CoordinatorProbe/`（84 入口 + `ui` 渲染截图）；替身程序：`tests/StubTool/`

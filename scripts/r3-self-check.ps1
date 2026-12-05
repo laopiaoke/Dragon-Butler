@@ -59,7 +59,7 @@ $shot = Join-Path $env:TEMP 'dragon-butler-v2'
 New-Item -ItemType Directory -Force -Path $shot | Out-Null
 
 if ([string]::IsNullOrWhiteSpace($Exe)) {
-    $Exe = Join-Path (Split-Path $PSScriptRoot -Parent) '发布\v2\DragonButler-v2-v0.1-win-x64\DragonButler.App.exe'
+    $Exe = Join-Path (Split-Path $PSScriptRoot -Parent) '发布\v2\JSimpleTool-v2-v0.2-win-x64\JSimpleTool.exe'
 }
 if (-not (Test-Path $Exe)) { throw "找不到程序：$Exe" }
 
@@ -214,7 +214,7 @@ Write-Host "倒计时：$Seconds 秒（自检缩短，正式默认 60）"
 Write-Host "设置文件：$settingFile"
 Write-Host "关机命令记录：$dryFile（自检模式，机器不会关）"
 
-Get-Process -Name DragonButler.App -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+Get-Process -Name JSimpleTool -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
 Get-Process -Name BetterGI -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
 Start-Sleep -Seconds 1
 
@@ -413,11 +413,11 @@ catch {
 finally {
     Write-Host ''
     Write-Host '[8] 收尾：关掉程序、清场'
-    Get-Process -Name DragonButler.App -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+    Get-Process -Name JSimpleTool -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
     Get-Process -Name BetterGI -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
     Start-Sleep -Seconds 2
     $left = @(
-        @(Get-Process -Name DragonButler.App -ErrorAction SilentlyContinue).Count,
+        @(Get-Process -Name JSimpleTool -ErrorAction SilentlyContinue).Count,
         @(Get-Process -Name BetterGI -ErrorAction SilentlyContinue).Count,
         @(Get-Process -Name YuanShen -ErrorAction SilentlyContinue).Count
     ) -join '/'

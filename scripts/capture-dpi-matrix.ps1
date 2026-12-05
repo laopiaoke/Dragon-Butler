@@ -50,10 +50,10 @@ if (-not ('System.Drawing.Bitmap' -as [type])) { Add-Type -AssemblyName System.D
 
 # ---------- 1. 找被测 exe ----------
 if (-not $Exe) {
-    $hit = Get-ChildItem 'src\DragonButler.App\bin\Release' -Recurse -Filter DragonButler.App.exe -ErrorAction SilentlyContinue |
+    $hit = Get-ChildItem 'src\DragonButler.App\bin\Release' -Recurse -Filter JSimpleTool.exe -ErrorAction SilentlyContinue |
            Sort-Object LastWriteTime -Descending | Select-Object -First 1
     if (-not $hit) {
-        Write-Host "找不到 DragonButler.App.exe，先 build 一次，或用 -Exe 指定。" -ForegroundColor Red
+        Write-Host "找不到 JSimpleTool.exe，先 build 一次，或用 -Exe 指定。" -ForegroundColor Red
         exit 1
     }
     $Exe = $hit.FullName
@@ -251,7 +251,7 @@ finally {
         $back = Get-EffectiveScale
         Write-Host "  还原后实际缩放 ${back}%" -ForegroundColor DarkGray
     }
-    $left = @(Get-Process DragonButler.App -ErrorAction SilentlyContinue)
+    $left = @(Get-Process JSimpleTool -ErrorAction SilentlyContinue)
     if ($left.Count -gt 0) {
         Write-Host "清理残留进程 $($left.Count) 个" -ForegroundColor Yellow
         $left | ForEach-Object { try { $_.Kill() } catch { } }

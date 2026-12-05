@@ -51,9 +51,9 @@ Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
 
 # ---------- 1. 找 exe / 输出目录 ----------
 if (-not $Exe) {
-    $hit = Get-ChildItem 'src\DragonButler.App\bin\Release' -Recurse -Filter DragonButler.App.exe -ErrorAction SilentlyContinue |
+    $hit = Get-ChildItem 'src\DragonButler.App\bin\Release' -Recurse -Filter JSimpleTool.exe -ErrorAction SilentlyContinue |
            Sort-Object LastWriteTime -Descending | Select-Object -First 1
-    if (-not $hit) { Write-Host "找不到 DragonButler.App.exe，先 build。" -ForegroundColor Red; exit 1 }
+    if (-not $hit) { Write-Host "找不到 JSimpleTool.exe，先 build。" -ForegroundColor Red; exit 1 }
     $Exe = $hit.FullName
 }
 if (-not (Test-Path -LiteralPath $OutDir)) { New-Item -ItemType Directory -Path $OutDir -Force | Out-Null }
@@ -349,7 +349,7 @@ finally {
         Write-Host "  还原没到位（应为 $wantMode）。跑 .\scripts\reset-display.ps1 回到原生状态。" -ForegroundColor Yellow
     }
 
-    $left = @(Get-Process DragonButler.App -ErrorAction SilentlyContinue)
+    $left = @(Get-Process JSimpleTool -ErrorAction SilentlyContinue)
     if ($left.Count -gt 0) { $left | ForEach-Object { try { $_.Kill() } catch { } } }
     Remove-Item -LiteralPath (Join-Path $env:TEMP 'dragon-butler-v2\_logical-probe.ps1') -ErrorAction SilentlyContinue
 }

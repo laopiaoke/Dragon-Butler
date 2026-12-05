@@ -33,7 +33,7 @@ public sealed class ShellCollection
 [Collection(ShellCollection.Name)]
 public sealed partial class ShellTests
 {
-    private const string LauncherTitle = "一条龙管家";
+    private const string LauncherTitle = "J的简单工具";
 
     private static readonly TimeSpan LaunchTimeout = TimeSpan.FromSeconds(30);
     private static readonly TimeSpan Settle = TimeSpan.FromMilliseconds(700);

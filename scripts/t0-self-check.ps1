@@ -78,7 +78,7 @@ $null   = New-Item -ItemType Directory -Force -Path $shot
 
 if ($Exe -eq '') {
     $cand = Get-ChildItem (Join-Path $root '发布\v2') -Directory -ErrorAction SilentlyContinue |
-            ForEach-Object { Join-Path $_.FullName 'DragonButler.App.exe' } |
+            ForEach-Object { Join-Path $_.FullName 'JSimpleTool.exe' } |
             Where-Object { Test-Path $_ } |
             Select-Object -First 1
     if (-not $cand) { throw '找不到发布目录里的 exe，先跑 scripts\package-v2.ps1' }
@@ -128,7 +128,7 @@ Write-Host ''
 Write-Host '=== T0 自测：从双击到跑完 ===' -ForegroundColor Cyan
 Write-Host "exe: $Exe"
 
-Get-Process -Name DragonButler.App -ErrorAction SilentlyContinue | Stop-Process -Force
+Get-Process -Name JSimpleTool -ErrorAction SilentlyContinue | Stop-Process -Force
 Start-Sleep -Seconds 1
 
 Write-Host ''

@@ -24,6 +24,12 @@ namespace DragonButler.App.M1;
 internal static class AutoStart
 {
     /// <summary>注册表里那一项的名字。</summary>
+    /// <remarks>
+    /// v2 / N1 改名时**故意没跟着改**。这一项是「机器上已经登记过的自启条目」的键，
+    /// 改了名字等于让老版本登记的那一条变成孤儿：设置里还写着「已开」，系统里那一条
+    /// 却再也删不掉，而且新旧两个名字会同时存在、开机拉起两个进程。
+    /// 对外显示的名字换了，这里留旧值并把它当成数据格式的一部分。
+    /// </remarks>
     internal const string ValueName = "DragonButler";
 
     private const string RunKeyPath = @"Software\Microsoft\Windows\CurrentVersion\Run";

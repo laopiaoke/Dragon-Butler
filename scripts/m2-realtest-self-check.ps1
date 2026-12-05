@@ -9,7 +9,7 @@ param(
 
 $ErrorActionPreference = 'Continue'
 $root = Split-Path -Parent $PSScriptRoot
-$app = Join-Path $root 'src\DragonButler.App\bin\Release\net8.0-windows\DragonButler.App.exe'
+$app = Join-Path $root 'src\DragonButler.App\bin\Release\net8.0-windows\JSimpleTool.exe'
 $bgiExe = 'C:\APP\BetterGI\BetterGI.exe'
 $bgiConfig = '默认配置'
 foreach ($p in @($app, $bgiExe)) { if (-not (Test-Path $p)) { throw "缺少 $p" } }
@@ -71,7 +71,7 @@ if ($wantA) {
   Write-Host ("目标时间：" + $timeText)
   $proc = Start-App $settingsPath
   try {
-    $launcher = Find-WindowByPid $proc.Id '一条龙管家'
+    $launcher = Find-WindowByPid $proc.Id 'J的简单工具'
     Check 'A/启动器起来了' ($null -ne $launcher)
     if (-not $launcher) { throw '启动器没起来' }
     Open-Dragon $launcher
@@ -190,7 +190,7 @@ if ($wantB) {
   Save-Settings $settingsPath '02:00' $false
   $proc = Start-App $settingsPath
   try {
-    $launcher = Find-WindowByPid $proc.Id '一条龙管家'
+    $launcher = Find-WindowByPid $proc.Id 'J的简单工具'
     Open-Dragon $launcher
     $feature = Find-WindowByPid $proc.Id '一条龙'
     $t0 = Get-Date
@@ -229,7 +229,7 @@ if ($wantC) {
   Save-Settings $settingsPath '02:00' $false
   $proc = Start-App $settingsPath
   try {
-    $launcher = Find-WindowByPid $proc.Id '一条龙管家'
+    $launcher = Find-WindowByPid $proc.Id 'J的简单工具'
     Open-Dragon $launcher
     $feature = Find-WindowByPid $proc.Id '一条龙'
     Set-Value (Find-ById $feature 'Schedule_TimeBox') '03:07'
@@ -242,7 +242,7 @@ if ($wantC) {
 
   $proc = Start-App $settingsPath
   try {
-    $launcher = Find-WindowByPid $proc.Id '一条龙管家'
+    $launcher = Find-WindowByPid $proc.Id 'J的简单工具'
     Open-Dragon $launcher
     $feature = Find-WindowByPid $proc.Id '一条龙'
     $box = Find-ById $feature 'Schedule_TimeBox'

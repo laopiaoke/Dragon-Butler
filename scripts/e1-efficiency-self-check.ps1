@@ -8,7 +8,7 @@
 $ErrorActionPreference = 'Stop'
 
 $root = Split-Path -Parent $PSScriptRoot
-$exe = Join-Path $root 'src\DragonButler.App\bin\Release\net8.0-windows\DragonButler.App.exe'
+$exe = Join-Path $root 'src\DragonButler.App\bin\Release\net8.0-windows\JSimpleTool.exe'
 if (-not (Test-Path $exe)) { throw "找不到 $exe，先 dotnet build -c Release" }
 
 $outDir = Join-Path $env:TEMP 'dragon-butler-v2\e1-evidence'
@@ -117,7 +117,7 @@ function Check([string]$name, [bool]$ok, [string]$detail = '') {
 
 $proc = $null
 try {
-  Get-Process DragonButler.App -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+  Get-Process JSimpleTool -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
   Start-Sleep -Milliseconds 500
 
   $psi = New-Object System.Diagnostics.ProcessStartInfo($exe)
@@ -127,7 +127,7 @@ try {
   $psi.EnvironmentVariables['DRAGONBUTLER_AUTOSTART_OFF'] = '1'
   $proc = [System.Diagnostics.Process]::Start($psi)
 
-  $launcher = Find-Window $proc.Id '一条龙管家'
+  $launcher = Find-Window $proc.Id 'J的简单工具'
   if (-not $launcher) { throw '启动器没起来' }
   $lh = [IntPtr]$launcher.Current.NativeWindowHandle
   Start-Sleep -Milliseconds 800
@@ -136,7 +136,7 @@ try {
   $card = Find-ById $launcher 'Launcher_Card_Dragon'
   if (-not $card) { throw '找不到 Launcher_Card_Dragon' }
   Invoke-El $card
-  $feature = Find-FeatureWindow $proc.Id '一条龙管家'
+  $feature = Find-FeatureWindow $proc.Id 'J的简单工具'
   if (-not $feature) { throw '功能窗没出现' }
   $fh = [IntPtr]$feature.Current.NativeWindowHandle
   Start-Sleep -Milliseconds 900
@@ -182,7 +182,7 @@ try {
   Invoke-El $classicBtn
   Start-Sleep -Milliseconds 900
 
-  $feature = Find-FeatureWindow $proc.Id '一条龙管家'
+  $feature = Find-FeatureWindow $proc.Id 'J的简单工具'
   if (-not $feature) { throw '切到经典模式后功能窗没了' }
   $fh = [IntPtr]$feature.Current.NativeWindowHandle
 
@@ -205,7 +205,7 @@ try {
   $effBtn = Find-ById $launcher 'Launcher_ModeToggle_Efficiency'
   Invoke-El $effBtn
   Start-Sleep -Milliseconds 1000
-  $feature = Find-FeatureWindow $proc.Id '一条龙管家'
+  $feature = Find-FeatureWindow $proc.Id 'J的简单工具'
   $fh = [IntPtr]$feature.Current.NativeWindowHandle
   $lr = Get-Rect $lh
   $fr = Get-Rect $fh
@@ -253,7 +253,7 @@ finally {
   if ($proc -and -not $proc.HasExited) {
     try { $proc.Kill(); $proc.WaitForExit(3000) | Out-Null } catch { }
   }
-  Get-Process DragonButler.App -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+  Get-Process JSimpleTool -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
   Write-Host ""
   Write-Host "证据目录：$outDir"
   if ($failures.Count -gt 0) {

@@ -30,9 +30,9 @@ function Show([string]$name, [bool]$ok, [string]$evidence) {
 
 # ---------- a. 管家自己开了 ----------
 $boot = (Get-CimInstance Win32_OperatingSystem).LastBootUpTime
-$app = Get-Process -Name 'DragonButler.App' -ErrorAction SilentlyContinue | Select-Object -First 1
+$app = Get-Process -Name 'JSimpleTool' -ErrorAction SilentlyContinue | Select-Object -First 1
 if (-not $app) {
-    Show 'a. 管家自己打开了' $false "开机时间 $($boot.ToString('HH:mm:ss'))，现在没有 DragonButler.App 进程"
+    Show 'a. 管家自己打开了' $false "开机时间 $($boot.ToString('HH:mm:ss'))，现在没有 JSimpleTool 进程"
 }
 else {
     # 「自己开的」判据：进程启动时间晚于开机时间，而且早于本次检查太多、

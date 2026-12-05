@@ -126,11 +126,11 @@ if (-not [System.IO.Directory]::Exists($OutDir)) {
 }
 
 if ([string]::IsNullOrWhiteSpace($Exe)) {
-    $Exe = (Get-ChildItem -Path (Join-Path $PSScriptRoot '..\src\DragonButler.App\bin') -Recurse -Filter 'DragonButler.App.exe' |
+    $Exe = (Get-ChildItem -Path (Join-Path $PSScriptRoot '..\src\DragonButler.App\bin') -Recurse -Filter 'JSimpleTool.exe' |
         Where-Object { $_.FullName -match '\\Release\\' } |
         Sort-Object LastWriteTime -Descending | Select-Object -First 1).FullName
 }
-if (-not $Exe) { throw '找不到 DragonButler.App.exe' }
+if (-not $Exe) { throw '找不到 JSimpleTool.exe' }
 
 Add-Type -AssemblyName System.Drawing
 Add-Type -AssemblyName UIAutomationClient
@@ -432,7 +432,7 @@ try {
     }
 } finally {
     Restore-Others
-    Get-Process -Name 'DragonButler.App' -ErrorAction SilentlyContinue | ForEach-Object { try { $_.Kill($true) } catch { } }
+    Get-Process -Name 'JSimpleTool' -ErrorAction SilentlyContinue | ForEach-Object { try { $_.Kill($true) } catch { } }
 }
 
 Write-Output '---- files ----'

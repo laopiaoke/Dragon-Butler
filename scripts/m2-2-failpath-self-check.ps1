@@ -25,7 +25,7 @@ $ErrorActionPreference = 'Stop'
 # 结果 Start-App 拿到 null，报的错是「Cannot bind argument to parameter 'Path'」，
 # 看起来像路径写错，其实是变量被自己覆盖了。进程对象改用 $proc。
 $root = Split-Path -Parent $PSScriptRoot
-$app = Join-Path $root 'src\DragonButler.App\bin\Release\net8.0-windows\DragonButler.App.exe'
+$app = Join-Path $root 'src\DragonButler.App\bin\Release\net8.0-windows\JSimpleTool.exe'
 if (-not (Test-Path $app)) { throw ("缺少 " + $app) }
 
 # 这一轮的主角不是一条龙，是一个不存在的路径。绝不碰真实 BetterGI。
@@ -147,7 +147,7 @@ function Get-GuardPath([string]$name) {
     return (Join-Path $env:LOCALAPPDATA ("DragonButler\v2\" + $name))
 }
 
-Check '开测前没有残留的管家进程' ((Proc-Count 'DragonButler.App') -eq 0) ("count=" + (Proc-Count 'DragonButler.App'))
+Check '开测前没有残留的管家进程' ((Proc-Count 'JSimpleTool') -eq 0) ("count=" + (Proc-Count 'JSimpleTool'))
 Check '开测前没有残留的 BetterGI' ((Proc-Count 'BetterGI') -eq 0) ("count=" + (Proc-Count 'BetterGI'))
 
 # 静音与关屏都打开；定时不开。定时关了才不会被别的触发搅进来。
@@ -172,7 +172,7 @@ $proc = $null
 try {
     $proc = Start-App $settings
     Start-Sleep -Milliseconds 2600
-    $launcher = Find-WindowByPid $proc.Id '一条龙管家'
+    $launcher = Find-WindowByPid $proc.Id 'J的简单工具'
     if (-not $launcher) { throw '启动器没有出现' }
     Open-Dragon $launcher
 

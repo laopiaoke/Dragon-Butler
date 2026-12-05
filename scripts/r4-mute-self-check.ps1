@@ -42,7 +42,7 @@ $script:WaitMinutes = $WaitMinutes
 
 # ---------- 准备 ----------
 if (-not $Exe) {
-    $Exe = (Get-ChildItem 'src\DragonButler.App\bin\Release' -Recurse -Filter 'DragonButler.App.exe' |
+    $Exe = (Get-ChildItem 'src\DragonButler.App\bin\Release' -Recurse -Filter 'JSimpleTool.exe' |
         Sort-Object LastWriteTime -Descending | Select-Object -First 1).FullName
 }
 $script:Exe = $Exe
@@ -198,7 +198,7 @@ try {
             # 现场文件该被删掉：留着会让下次启动误以为还在静音。
             $statePath = Join-Path $env:LOCALAPPDATA 'DragonButler\v2\mute-guard.json'
             Check 'D/看门狗把现场清掉了' (-not (Test-Path $statePath)) $statePath
-            Check 'D/看门狗自己退出了' (@(Get-Process -Name 'DragonButler.App' -ErrorAction SilentlyContinue).Count -eq 0) '不该留下常驻进程'
+            Check 'D/看门狗自己退出了' (@(Get-Process -Name 'JSimpleTool' -ErrorAction SilentlyContinue).Count -eq 0) '不该留下常驻进程'
         } finally {
             Stop-Butler $shell
         }
@@ -244,7 +244,7 @@ try {
         }
     }
 } finally {
-    Get-Process -Name 'DragonButler.App' -ErrorAction SilentlyContinue | Stop-Process -Force
+    Get-Process -Name 'JSimpleTool' -ErrorAction SilentlyContinue | Stop-Process -Force
     Start-Sleep -Milliseconds 500
     $endSound = Sound
     Note ('脚本结束时的声音：' + $endSound.Text + '（mute=' + $endSound.Muted + '）')

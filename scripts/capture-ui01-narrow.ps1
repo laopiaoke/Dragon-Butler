@@ -58,7 +58,7 @@ if (-not [System.IO.Directory]::Exists($OutDir)) {
     $null = [System.IO.Directory]::CreateDirectory($OutDir)
 }
 if ([string]::IsNullOrWhiteSpace($Exe)) {
-    $Exe = (Get-ChildItem -Path (Join-Path $PSScriptRoot '..\src\DragonButler.App\bin') -Recurse -Filter 'DragonButler.App.exe' |
+    $Exe = (Get-ChildItem -Path (Join-Path $PSScriptRoot '..\src\DragonButler.App\bin') -Recurse -Filter 'JSimpleTool.exe' |
         Where-Object { $_.FullName -match '\\Release\\' } |
         Sort-Object LastWriteTime -Descending | Select-Object -First 1).FullName
 }
@@ -184,7 +184,7 @@ try {
     }
 } finally {
     Restore-Others
-    Get-Process -Name 'DragonButler.App' -ErrorAction SilentlyContinue | ForEach-Object { try { $_.Kill($true) } catch { } }
+    Get-Process -Name 'JSimpleTool' -ErrorAction SilentlyContinue | ForEach-Object { try { $_.Kill($true) } catch { } }
     $op = $original -split 'x'
     $null = [DisplayNative]::SetResolution([int]$op[0], [int]$op[1])
     Start-Sleep -Milliseconds 800
