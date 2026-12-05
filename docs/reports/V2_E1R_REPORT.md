@@ -207,7 +207,31 @@ qq-process-present count=10 pids=3184,4008,9228,13076,13236,13424,15080,16080,16
 3. **QQ 对照**：对着已运行的那份实例看了两扇窗的形状与接缝处理（进程 10 个、窗口被隐藏，`ShowWindow` 后截的图）。拖动结论引用 11-30 的真机记录，没有另做拖动实验——任务书禁止启动新进程，而已运行那份的窗口在 DWM 合成下拖不动。
 4. **可拖区域**：`SetDraggable(false)` 的实现是把 `WindowChrome.CaptionHeight` 设成 0。以后若给停泊窗加自定义拖拽区（例如自己处理 `MouseLeftButtonDown` → `DragMove`），得同步加拦截，否则又能拖走。
 
-## 八 产出物
+## 八 产物与两处比对
+
+本地 `scripts\package-v2.ps1` 出来的东西：
+
+| 产物 | 字节 | SHA256 |
+|---|---|---|
+| `发布\v2\DragonButler-v2-v0.1-win-x64\DragonButler.App.exe` | 72,360,142 | `C85C489520DD2C4D213A44C0F532DFCC7A6862EE9B9DB58F67DC90DA3073FF9B` |
+| `发布\v2\DragonButler-v2-v0.1-win-x64.zip` | 66,759,929 | `645CE41633AE38635C70C11CB1B9FC9F31E56274D473BB658FF4E09D8018B981` |
+
+`ProductVersion = 0.1.0+bc3c755630f9728d2ef74595bd25fe25648a3f71`，`FileVersion = 0.1.0.0`。
+
+CI（run [47471010384](https://github.com/laopiaoke/Dragon-Butler/actions/runs/47471010384)，结论 `success`，`headSha = bc3c755`）的产物 `dragonbutler-v2-161`：
+
+| 项 | CI | 本地 | 判定 |
+|---|---|---|---|
+| zip 字节 | 66,907,893 | 66,759,929 | 差 147,964，压缩顺序与时间戳不同 |
+| exe 字节 | 72,347,982 | 72,360,142 | 差 12,160 |
+| exe SHA256 | `9965D73F…4A8BB71F` | `C85C4895…3073FF9B` | 不同 |
+| `ProductVersion` | `0.1.0+bc3c755…` | `0.1.0+bc3c755…` | **一致** |
+| `怎么用.txt` | 13,438 B | 13,438 B | **一致** |
+| `--mute-read` 冒烟 | `muted=False 音量=40% 原始=0.4`，退出码 0 | 同 | **一致** |
+
+两边 exe 字节不同是单文件自解压包的固有差异（同一份源码、同一版本号、同样的运行表现），不是代码差异。zip 内的 `怎么用.txt` 完全一致，说明文档与源码是同一份。
+
+## 九 产出物
 
 | 路径 | 说明 |
 |---|---|
