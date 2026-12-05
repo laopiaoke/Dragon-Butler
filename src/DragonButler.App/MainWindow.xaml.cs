@@ -175,12 +175,14 @@ public partial class MainWindow : Window
 
         panel.Children.Add(new TextBlock
         {
-            Text = "效率模式：功能窗贴在启动器右边，拖启动器它跟着一起走。"
+            Text = "效率模式：功能窗贴在启动器右边、接成一个整体。拖窄条它跟着走，"
+                 + "拖功能窗的标题栏等于把两扇一起拖——它们不会分开。"
                  + "经典模式：每张卡各开一扇窗，各拖各的。",
             Style = (Style)Application.Current.FindResource("FeatureWindowText"),
             FontSize = 11,
             LineHeight = 19,
             Margin = new Thickness(0, 6, 0, 0),
+            TextWrapping = TextWrapping.Wrap,
             Foreground = new System.Windows.Media.SolidColorBrush(
                 System.Windows.Media.Color.FromRgb(0x8A, 0x8F, 0x99)),
         });
@@ -190,12 +192,13 @@ public partial class MainWindow : Window
         // 跟随是效率模式的定义，不是可选项，所以只在下面说清两种模式各自什么样。
         panel.Children.Add(new TextBlock
         {
-            Text = "在启动器底部那个小按键上切换。效率模式没有「不跟随」这一档，"
+            Text = "在启动器底部那个小按键上切换。效率模式下两扇窗是一个整体，"
                  + "想各拖各的请切到经典模式。",
             Style = (Style)Application.Current.FindResource("FeatureWindowText"),
             FontSize = 11,
             LineHeight = 18,
             Margin = new Thickness(0, 8, 0, 0),
+            TextWrapping = TextWrapping.Wrap,
             Foreground = new System.Windows.Media.SolidColorBrush(
                 System.Windows.Media.Color.FromRgb(0x6E, 0x74, 0x7E)),
         });

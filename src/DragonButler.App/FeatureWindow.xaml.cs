@@ -1,4 +1,5 @@
 using System.Windows;
+using DragonButler.Core;
 
 namespace DragonButler.App;
 
@@ -79,4 +80,61 @@ public partial class FeatureWindow : Window
     /// 这条边界要是破了，用户在功能窗上点叉会连启动器一起带走。
     /// </summary>
     private void CloseButton_Click(object sender, RoutedEventArgs e) => Close();
+
+    /// <summary>
+    /// 现在靠接缝那一侧要不要收掉边框。默认全留（经典模式、独立窗都是这样）。
+    /// </summary>
+    private SeamSide _seam = SeamSide.None;
+
+    /// <summary>测试与诊断读它，确认「合体」真的兑现到边框上，而不只是位置算对了。</summary>
+    public SeamSide Seam => _seam;
+
+    /// <summary>
+    /// 按接缝方向决定哪几条边框留着。
+    ///
+    /// <para>
+    /// 收掉一侧的边框不只是少画一条线：那条线的 1px 宽度一起消失，窗口内容会
+    /// 往外挪 1px。视觉上正是想要的——两扇窗的边缘严丝合缝地接在一起，中间只有
+    /// 启动器自己那条线交代边界。
+    /// </para>
+    /// <para>
+    /// 幂等：同一个值重复设不做任何事，拖动途中每帧都会调它。
+    /// </para>
+    /// </summary>
+    public void SetSeam(SeamSide side)
+    {
+        if (_seam == side) return;
+        _seam = side;
+
+        Frame.BorderThickness = side switch
+        {
+            SeamSide.Left => new Thickness(0, 1, 1, 1),
+            SeamSide.Right => new Thickness(1, 1, 0, 1),
+            _ => new Thickness(1),
+        };
+    }
+
+    /// <summary>
+    /// 这扇窗的标题栏还能不能当拖动条用。默认能（经典模式、独立窗）。
+    ///
+    /// <para>
+    /// 停靠在启动器旁边时关掉。做法是把 <c>WindowChrome.CaptionHeight</c> 设成 0：
+    /// 标题栏那一片就退回普通客户区，系统不再把它当 <c>HTCAPTION</c> 处理，
+    /// 按下去既不会进入窗口拖动循环，也不会在拖动途中重设窗口位置。
+    /// </para>
+    /// <para>
+    /// 为什么不用「鼠标事件里把事件吃掉」：那会把标题栏上的最小化、关闭两个按钮
+    /// 一起吃掉——它们在同一片区域里。也不在 <c>Move</c> 之后把它摆回去：
+    /// 系统拖动是同步循环，松手才知道结果，中间那一路「两扇窗已经分开」会被人看见。
+    /// </para>
+    /// </summary>
+    public void SetDraggable(bool draggable)
+    {
+        double height = draggable ? CaptionHeight : 0;
+        if (Math.Abs(Chrome.CaptionHeight - height) < 0.5) return;
+
+        Chrome.CaptionHeight = height;
+    }
+
+    private const double CaptionHeight = 38;
 }

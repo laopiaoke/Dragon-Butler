@@ -1,3 +1,4 @@
+using System;
 using System.IO;
 using System.Windows;
 using DragonButler.Core;
@@ -22,7 +23,7 @@ namespace DragonButler.App;
 /// 与用户看到的 QQ 不是一回事。
 /// </para>
 /// </summary>
-public sealed class WindowManager
+public sealed partial class WindowManager
 {
     /// <summary>效率模式那扇唯一的停泊窗。字段为 null 表示还没开过。</summary>
     private FeatureWindow? _docked;
@@ -129,6 +130,10 @@ public sealed class WindowManager
                 _docked.LocationChanged += OnDockedMoved;
                 _docked.SizeChanged += (_, _) => RememberDockedOffset();
 
+                // v2 / E1-R：停泊窗的标题栏不当拖动条。两扇窗是一个整体，
+                // 能单独拖走就等于「贴靠随时可以失效」——而用户看不出是自己弄的。
+                _docked.SetDraggable(false);
+
                 // 先摆位再 Show：Show 之后再设 Left/Top 会有一段可见的跳位。
                 DockToLauncher(_docked);
                 _docked.Show();
@@ -184,6 +189,9 @@ public sealed class WindowManager
             CardId = cardId,
             Title = caption,
         };
+
+        FitWindowToWork(window);
+
         window.SetCaption(caption);
         window.SetBody(body);
         window.SetStatus(status);
@@ -200,18 +208,27 @@ public sealed class WindowManager
     }
 
     /// <summary>
-    /// 用户自己把停泊窗拖开了。重新记一次偏移，之后拖启动器就从新位置起跟。
+    /// 用户自己把停泊窗拖开了。
     ///
     /// <para>
-    /// 跟随本身也会触发 <c>LocationChanged</c>——那一段用 <c>_placingDocked</c> 挡掉，
-    /// 否则每帧都会把「被摆到的位置」当成用户意图写回偏移，窗口就再也贴不回去了。
+    /// <b>效率模式下这扇窗不该能单独走</b>：它是启动器的一部分。早先的写法是
+    /// 「你挪了就以新位置为基准，之后从这儿跟」——结果拖过一次之后贴靠就名存实亡，
+    /// 缝变宽、顶端不再对齐，而且用户看不出是自己弄的。
+    /// </para>
+    /// <para>
+    /// 现在两层保证：① <see cref="FeatureWindow.SetDraggable"/> 把停泊窗的标题栏拖动
+    /// 关掉，正常路径下根本拖不动；② 万一从别的路径（快捷键、系统辅助工具、DPI 变化）
+    /// 让它挪了，这里立刻按记下的偏移摆回去。**不认用户手改的新位置**——
+    /// 想各摆各的，切经典模式。
     /// </para>
     /// </summary>
     private void OnDockedMoved(object? sender, EventArgs e)
     {
         if (_placingDocked) return;
         if (_settings.Mode != LauncherMode.Efficiency) return;
-        RememberDockedOffset();
+
+        UiDiagnostics.Trace("docked 位置被改动，按偏移摆回");
+        FollowDocked();
     }
 
     public void Close(string cardId)
@@ -272,6 +289,11 @@ public sealed class WindowManager
         _docked.Closed += (_, _) => OnDockedClosed();
         _docked.LocationChanged += OnDockedMoved;
         _docked.SizeChanged += (_, _) => RememberDockedOffset();
+
+        // v2 / E1-R：从独立窗收编成停泊窗，标题栏拖动要一起关掉——
+        // 否则这一扇是「能拖的停泊窗」，和其余走 Open 进来的不一致。
+        _docked.SetDraggable(false);
+
         DockToLauncher(_docked);
 
         UiDiagnostics.Trace($"收敛为停泊窗 {keepId}（内容 {caption} / {status}）");
@@ -289,6 +311,10 @@ public sealed class WindowManager
     {
         if (_docked == null) return;
         _docked.LocationChanged -= OnDockedMoved;
+
+        // 变成独立窗了：四条边框回来，标题栏重新能拖。
+        _docked.SetSeam(SeamSide.None);
+        _docked.SetDraggable(true);
 
         if (previous == LauncherMode.Efficiency && _dockedCardId != null)
         {
@@ -316,6 +342,7 @@ public sealed class WindowManager
 
         PlaceDocked(window, target.Left, target.Top);
         RememberDockedOffset();
+        ApplySeam();
     }
 
     /// <summary>
@@ -336,6 +363,7 @@ public sealed class WindowManager
             WorkBox());
 
         PlaceDocked(_docked, target.Left, target.Top);
+        ApplySeam();
     }
 
     /// <summary>
