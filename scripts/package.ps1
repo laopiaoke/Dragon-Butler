@@ -54,7 +54,7 @@ if (-not (Test-Path -LiteralPath $Project)) { throw "找不到工程文件：$Pr
 if (-not (Test-Path -LiteralPath $Guide))   { throw "找不到使用说明：$Guide" }
 
 # ---- 版本号：读 csproj 的 <Version>，去掉补位的 .0 ----
-[xml] $xml  = Get-Content -LiteralPath $Project -Raw
+[xml] $xml  = Get-Content -LiteralPath $Project -Raw -Encoding UTF8
 $node = $xml.SelectSingleNode('//*[local-name()="Version"]')
 if ($null -eq $node) { throw 'csproj 里缺少 <Version>' }
 $parts = $node.InnerText.Trim().Split('.')

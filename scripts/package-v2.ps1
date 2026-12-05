@@ -43,7 +43,9 @@ if (-not (Test-Path -LiteralPath $Project)) { throw "找不到工程文件：$Pr
 if (-not (Test-Path -LiteralPath $Guide))   { throw "找不到使用说明：$Guide（T0 要求包里必须带怎么用）" }
 
 # ---- 版本号：读 csproj 的 <Version>，去掉补位的 .0（0.1.0 -> v0.1）----
-[xml] $xml = Get-Content -LiteralPath $Project -Raw
+# 必须显式 -Encoding UTF8：csproj 是 UTF-8，PS 5.1 默认按 ANSI 读，
+# 读完中文注释变乱码，[xml] 强转会报「Description 起始标记与结束标记不匹配」。
+[xml] $xml = Get-Content -LiteralPath $Project -Raw -Encoding UTF8
 $node = $xml.SelectSingleNode('//*[local-name()="Version"]')
 if ($null -eq $node) { throw 'csproj 里缺少 <Version>' }
 $parts = $node.InnerText.Trim().Split('.')
